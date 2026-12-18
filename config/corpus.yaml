@@ -1,0 +1,41 @@
+# Corpus manifest: WHAT goes into the knowledge base. Download resolves it into data/raw/manifest.json
+# (exact accession numbers + sha256), which is the reproducible lock.
+sec:
+  # SEC asks automated clients to identify themselves. Set SEC_USER_AGENT="<name> <contact email>".
+  user_agent_env: SEC_USER_AGENT
+  filings:
+    - {ticker: AAPL, cik: 320193, company: "Apple Inc.", forms: {"10-K": 2, "10-Q": 2}}
+    - {ticker: MSFT, cik: 789019, company: "Microsoft Corporation", forms: {"10-K": 2, "10-Q": 2}}
+    - {ticker: NVDA, cik: 1045810, company: "NVIDIA Corporation", forms: {"10-K": 2, "10-Q": 2}}
+urls:
+  - {doc_id: AGG_factsheet, ticker: AGG, doc_type: etf_factsheet, language: en, source: iShares,
+     title: "iShares Core U.S. Aggregate Bond ETF (AGG) - Fact Sheet",
+     url: "https://www.ishares.com/us/literature/fact-sheet/agg-ishares-core-u-s-aggregate-bond-etf-fund-fact-sheet-en-us.pdf"}
+  - {doc_id: IEF_factsheet, ticker: IEF, doc_type: etf_factsheet, language: en, source: iShares,
+     title: "iShares 7-10 Year Treasury Bond ETF (IEF) - Fact Sheet",
+     url: "https://www.ishares.com/us/literature/fact-sheet/ief-ishares-7-10-year-treasury-bond-etf-fund-fact-sheet-en-us.pdf"}
+  - {doc_id: TLT_factsheet, ticker: TLT, doc_type: etf_factsheet, language: en, source: iShares,
+     title: "iShares 20+ Year Treasury Bond ETF (TLT) - Fact Sheet",
+     url: "https://www.ishares.com/us/literature/fact-sheet/tlt-ishares-20-year-treasury-bond-etf-fund-fact-sheet-en-us.pdf"}
+  - {doc_id: LQD_factsheet, ticker: LQD, doc_type: etf_factsheet, language: en, source: iShares,
+     title: "iShares iBoxx $ Investment Grade Corporate Bond ETF (LQD) - Fact Sheet",
+     url: "https://www.ishares.com/us/literature/fact-sheet/lqd-ishares-iboxx-investment-grade-corporate-bond-etf-fund-fact-sheet-en-us.pdf"}
+  - {doc_id: IVV_factsheet, ticker: IVV, doc_type: etf_factsheet, language: en, source: iShares,
+     title: "iShares Core S&P 500 ETF (IVV) - Fact Sheet",
+     url: "https://www.ishares.com/us/literature/fact-sheet/ivv-ishares-core-s-p-500-etf-fund-fact-sheet-en-us.pdf"}
+  - {doc_id: SEC_asset_allocation_guide, doc_type: investor_education, language: en, source: SEC,
+     title: "SEC - Beginners' Guide to Asset Allocation, Diversification, and Rebalancing",
+     url: "https://www.sec.gov/investor/pubs/assetallocation.htm"}
+  - {doc_id: SEC_saving_investing_guide, doc_type: investor_education, language: en, source: SEC,
+     title: "SEC - Saving and Investing: A Roadmap to Your Financial Security",
+     url: "https://www.sec.gov/investor/pubs/sec-guide-to-savings-and-investing.pdf"}
+  - {doc_id: FINRA_risk, doc_type: investor_education, language: en, source: FINRA,
+     title: "FINRA - Investing Basics: Risk",
+     url: "https://www.finra.org/investors/investing/investing-basics/risk"}
+local:
+  - {doc_id: POL_perfiles_riesgo, doc_type: internal_policy, language: es, source: "AsesorIA (simulada)",
+     title: "Política de Perfiles de Riesgo del Cliente", path: data/policies/politica_perfiles_riesgo.md}
+  - {doc_id: POL_limites_concentracion, doc_type: internal_policy, language: es, source: "AsesorIA (simulada)",
+     title: "Política de Límites de Concentración y Órdenes", path: data/policies/politica_limites_concentracion.md}
+  - {doc_id: POL_idoneidad, doc_type: internal_policy, language: es, source: "AsesorIA (simulada)",
+     title: "Reglas de Idoneidad (Suitability)", path: data/policies/reglas_idoneidad.md}

@@ -1,0 +1,338 @@
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s operations and performance depend significantly on global and regional economic conditions. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s business can be impacted by political events, trade and other international disputes, geopolitical tensions, conflict, terrorism, natural disasters, public health issues, industrial accidents and other business interruptions. | 
+AAPL_10-K_2026-09-26 | risk_factor | Global markets for the Company’s products and services are highly competitive and subject to rapid technological change, and the Company may be unable to compete effectively in these markets. | 
+AAPL_10-K_2026-09-26 | risk_factor | To remain competitive and stimulate customer demand, the Company must successfully manage frequent introductions and transitions of products, services and technologies. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company depends on component and product manufacturing and logistical services provided by outsourcing partners, many of which are located outside of the U.S. | 
+AAPL_10-K_2026-09-26 | risk_factor | Future operating results depend upon the Company’s ability to obtain components, compute capacity and storage resources in sufficient quantities and on commercially reasonable terms. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s products, services and technologies, including artificial intelligence technologies and features, may be affected from time to time by design and manufacturing defects. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is exposed to the risk of write-downs on the value of its inventory and other assets, in addition to purchase commitment cancellation risk. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company relies on access to third-party intellectual property, which may not be available to the Company on commercially reasonable terms, or at all. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s future performance depends in part on support from third-party software developers. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company may be unable to obtain or create digital content that appeals to the Company’s customers or to make such content available on commercially reasonable terms. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s success depends largely on the talents and efforts of its team members, the continued service and availability of highly skilled employees, including key personnel, and the Company’s ability to nurture its distinctive and inclusive culture. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company depends on the performance of carriers and other resellers. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s business and reputation are impacted by information technology system failures and network disruptions. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company experiences cybersecurity incidents and inadvertent losses and unauthorized access to or releases of confidential information, including personal information. | 
+AAPL_10-K_2026-09-26 | risk_factor | Investment in new business strategies, commercial relationships and acquisitions could disrupt the Company’s ongoing business and present risks not originally contemplated. | 
+AAPL_10-K_2026-09-26 | risk_factor | Issues related to artificial intelligence may result in reputational, competitive and financial harm to the Company, regulatory action, legal liability, and other adverse effects to the Company’s business. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is subject to the risks of adverse impacts from legal proceedings and government investigations. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is subject to the risks and costs of complex and changing laws and regulations worldwide. | 
+AAPL_10-K_2026-09-26 | risk_factor | Varied stakeholder expectations about social and other issues expose the Company to potential liabilities, increased costs, reputational harm, and other adverse effects on the Company’s business. | 
+AAPL_10-K_2026-09-26 | risk_factor | The technology industry, including, in some instances, the Company, is subject to intense media, political and regulatory scrutiny, which exposes the Company to increasing regulation, government investigations, legal actions and penalties. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s business is subject to a variety of U.S. and international laws, rules, policies and other obligations regarding the collection, use, protection and transfer of personal data. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s net sales, gross margins and results of operations are subject to volatility and downward pressure due to a variety of factors. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company’s financial performance is subject to risks associated with changes in the value of the U.S. dollar relative to local currencies. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is exposed to credit risk and fluctuations in the values of its investment portfolio. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is exposed to credit risk on its trade accounts receivable, vendor non-trade receivables and prepayments related to long-term supply agreements, and this risk is heightened during periods when economic conditions worsen. | 
+AAPL_10-K_2026-09-26 | risk_factor | The Company is subject to changes in tax rates, the adoption of new U.S. or international tax legislation and exposure to additional tax liabilities. | 
+AAPL_10-K_2026-09-26 | risk_factor | The price of the Company’s stock is subject to volatility. | 
+AAPL_10-Q_2026-06-27 | risk_factor | Future operating results depend upon the Company’s ability to obtain components and computing resources in sufficient quantities and on commercially reasonable terms. | 
+AAPL_10-Q_2026-06-27 | risk_factor | The Company’s future performance depends in part on support from third-party software developers. | 
+AAPL_10-Q_2026-06-27 | risk_factor | The technology industry, including, in some instances, the Company, is subject to intense media, political and regulatory scrutiny, which exposes the Company to increasing regulation, government investigations, legal actions and penalties. | 
+AAPL_10-Q_2026-06-27 | risk_factor | The Company’s business is subject to a variety of U.S. and international laws, rules, policies and other obligations regarding the collection, use, protection and transfer of personal data. | 
+MSFT_10-K_2026-06-30 | risk_factor | Competition in the technology sector | 
+MSFT_10-K_2026-06-30 | risk_factor | Competition among platform-based ecosystems | 
+MSFT_10-K_2026-06-30 | risk_factor | Business model competition | 
+MSFT_10-K_2026-06-30 | risk_factor | Security of our information technology | 
+MSFT_10-K_2026-06-30 | risk_factor | Security of our products, services, devices, and customers’ data | 
+MSFT_10-K_2026-06-30 | risk_factor | Development and deployment of defensive measures | 
+MSFT_10-K_2026-06-30 | risk_factor | Advertising, professional, marketplace, and gaming platform abuses | 
+MSFT_10-K_2026-06-30 | risk_factor | Other digital safety abuses | 
+MSFT_10-Q_2026-09-30 | risk_factor | Competition in the technology sector | 
+MSFT_10-Q_2026-09-30 | risk_factor | Competition among platform-based ecosystems | 
+MSFT_10-Q_2026-09-30 | risk_factor | Business model competition | 
+MSFT_10-Q_2026-09-30 | risk_factor | Security of our information technology | 
+MSFT_10-Q_2026-09-30 | risk_factor | Security of our products, services, devices, and customers’ data | 
+MSFT_10-Q_2026-09-30 | risk_factor | Development and deployment of defensive measures | 
+MSFT_10-Q_2026-09-30 | risk_factor | Advertising, professional, marketplace, and gaming platform abuses | 
+MSFT_10-Q_2026-09-30 | risk_factor | Other digital safety abuses | 
+NVDA_10-K_2026-01-25 | risk_factor | Risks Related to Demand, Supply, and Manufacturing | 
+NVDA_10-K_2026-01-25 | risk_factor | Risks Related to Our Global Operating Business | 
+NVDA_10-K_2026-01-25 | risk_factor | Risks Related to Regulatory, Legal, Our Stock, and Other Matters | 
+NVDA_10-K_2026-01-25 | risk_factor | Failure to meet the evolving needs of our industry and markets may adversely impact our financial results. | 
+NVDA_10-K_2026-01-25 | risk_factor | Competition could adversely impact our market share and financial results. | 
+NVDA_10-K_2026-01-25 | risk_factor | Long manufacturing lead times and uncertain supply and capacity availability, combined with a failure to estimate customer demand accurately, has led and could lead to mismatches between supply and demand. | 
+NVDA_10-K_2026-01-25 | risk_factor | Dependency on third-party suppliers and their technology to manufacture, assemble, test, or package our products reduces our control over product quantity and quality, manufacturing yields, and product delivery schedules and could harm our business. | 
+NVDA_10-K_2026-01-25 | risk_factor | Defects in our products have caused and could cause us to incur significant expenses to remediate, which can damage our reputation and cause us to lose market share. | 
+NVDA_10-K_2026-01-25 | risk_factor | Adverse economic conditions may harm our business. | 
+NVDA_10-K_2026-01-25 | risk_factor | International sales and operations are a significant part of our business, which exposes us to risks that could harm our business. | 
+NVDA_10-K_2026-01-25 | risk_factor | Product, system security, and data protection incidents or breaches, as well as cyber-attacks, could disrupt our operations, reduce our expected revenue, increase our expenses, and significantly harm our business and reputation. | 
+NVDA_10-K_2026-01-25 | risk_factor | Business disruptions could harm our operations, lead to a decline in revenue and increase our costs. | 
+NVDA_10-K_2026-01-25 | risk_factor | Climate change may have a long-term impact on our business. | 
+NVDA_10-K_2026-01-25 | risk_factor | We may not be able to realize the potential benefits of business investments or acquisitions, and we may not be able to successfully integrate acquired companies, which could hurt our ability to grow our business, develop new products or sell our products. | 
+NVDA_10-K_2026-01-25 | risk_factor | We receive a significant amount of our revenue from a limited number of partners and distributors and we have a concentration of sales to customers who purchase directly or indirectly from us, and our revenue could be adversely affected if we lose or are prevented from selling to any of these customers. | 
+NVDA_10-K_2026-01-25 | risk_factor | Commercial arrangements expose us to counterparty risks. | 
+NVDA_10-K_2026-01-25 | risk_factor | If we are unable to attract, retain and motivate our executives and key employees, our business may be harmed. | 
+NVDA_10-K_2026-01-25 | risk_factor | Our business is dependent upon the proper functioning of our business processes and information systems and modification or interruption of such systems may disrupt our business and internal controls. | 
+NVDA_10-K_2026-01-25 | risk_factor | Our operating results have in the past fluctuated and may in the future fluctuate, and if our operating results are below the expectations of securities analysts or investors, our stock price could decline. | 
+NVDA_10-K_2026-01-25 | risk_factor | We are subject to complex laws, rules, regulations, and political and other actions, including restrictions on the export of our products, which may adversely impact our business. | 
+NVDA_10-K_2026-01-25 | risk_factor | Scrutiny from shareholders, regulators and others regarding our corporate sustainability practices could result in additional costs or risks and adversely impact our reputation and willingness of customers and suppliers to do business with us. | 
+NVDA_10-K_2026-01-25 | risk_factor | Issues relating to the responsible use of our technologies, including AI in our offerings, may result in reputational or financial harm and liability. | 
+NVDA_10-K_2026-01-25 | risk_factor | Actions to adequately protect our IP rights could result in substantial costs to us and our ability to compete could be harmed if we are unsuccessful or if we are prohibited from making or selling our products. | 
+NVDA_10-K_2026-01-25 | risk_factor | We are subject to stringent and changing data privacy and security laws, rules, regulations and other obligations. These areas could damage our reputation, deter current and potential customers, affect our product design, or result in legal or regulatory proceedings and liability. | 
+NVDA_10-K_2026-01-25 | risk_factor | We may have exposure to additional tax liabilities and our operating results may be adversely impacted by changes in tax laws, higher than expected tax rates and other tax-related factors. | 
+NVDA_10-K_2026-01-25 | risk_factor | Our business is exposed to the burden and risks associated with litigation, investigations and regulatory proceedings. | 
+NVDA_10-K_2026-01-25 | risk_factor | Delaware law and our certificate of incorporation, bylaws and agreement with Microsoft could delay or prevent a change in control. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Our continued success depends significantly on the talents and efforts of our employees, executives and senior leadership team. If we are unable to continue to attract, retain and motivate these individuals, our business may be harmed. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Our stock price has been volatile and may experience further declines and substantial volatility. | 
+NVDA_10-Q_2026-10-25 | risk_factor | We have identified material weaknesses in our internal control over financial reporting, and if we fail to remediate the material weaknesses or otherwise maintain proper and effective internal controls, our ability to accurately and timely report our financial results could be adversely affected. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Long manufacturing lead times and uncertain supply and capacity availability, combined with a failure to estimate customer demand accurately, has led and could in the future lead to mismatches between supply and demand. | 
+NVDA_10-Q_2026-10-25 | risk_factor | International sales and operations are a significant part of our business, which exposes us to risks that could harm our business. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Product, system security, and data protection incidents or breaches, as well as cyber-attacks, could disrupt our operations, reduce our expected revenue, increase our expenses, and significantly harm our business and reputation. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Business disruptions could harm our operations, lead to a decline in revenue and increase our costs. | 
+NVDA_10-Q_2026-10-25 | risk_factor | We may not be able to realize the potential benefits of business investments or acquisitions, and we may not be able to successfully integrate acquired companies, which could hurt our ability to grow our business, develop new products or sell our products. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Commitments, guarantees, and other commercial arrangements expose us to financial, counterparty and execution risks and may not provide anticipated benefits. | 
+NVDA_10-Q_2026-10-25 | risk_factor | We are subject to complex laws, rules, regulations, and political and other actions, including restrictions on the export of our products, which may adversely impact our business. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Government restrictions may negatively impact our business and the Hugging Face platform. | 
+NVDA_10-Q_2026-10-25 | risk_factor | Our business exposes us to the burdens and risks associated with litigation, as well as government and regulatory inquiries, investigations, proceedings and actions, any of which could divert management’s time and attention and adversely affect our business, financial condition, reputation and stock price. | 
+AGG_factsheet | field | Fund (USD) Benchmark (USD) | 
+AGG_factsheet | field | Benchmark -1.54 -13.01 5.53 1.25 7.30 | 
+AGG_factsheet | field | Benchmark -1.84 4.05 -0.64 1.13 3.06 | 
+AGG_factsheet | field | Benchmark : Bloomberg US Aggregate Bond | 
+AGG_factsheet | field | Net Assets of Fund (M) : $135,651.66 | 
+AGG_factsheet | field | Expense Ratio 0.03% | 
+AGG_factsheet | field | 30 Day SEC Yield : 5.04% | 
+AGG_factsheet | field | Weighted Avg Maturity : 8.21 yrs | 
+AGG_factsheet | field | Effective Duration : 5.71 yrs | 
+AGG_factsheet | field | Number of Holdings : 13,375 | 
+AGG_factsheet | field | 30 Day SEC Yield: A standard calculation of yield introduced by the | 
+AGG_factsheet | field | Effective Duration: Effective Duration measures the sensitivity of the | 
+AGG_factsheet | field | may differ from other fund complexes. Effective Duration is measured | 
+AGG_factsheet | field | Weighted Avg Maturity: The average length of time to the repayment | 
+AGG_factsheet | field | Number of Holdings: The number of holdings in the fund excluding | 
+IEF_factsheet | field | Fund (USD) Benchmark (USD) | 
+IEF_factsheet | field | Benchmark -3.19 -14.80 3.39 -0.54 8.20 | 
+IEF_factsheet | field | Benchmark -3.62 3.03 -1.93 0.22 3.29 | 
+IEF_factsheet | field | Benchmark : ICE US Treasury 7-10 Year Bond | 
+IEF_factsheet | field | Net Assets of Fund (M) : $41,556.90 | 
+IEF_factsheet | field | Expense Ratio 0.15% | 
+IEF_factsheet | field | 30 Day SEC Yield : 4.94% | 
+IEF_factsheet | field | Weighted Avg Maturity : 8.44 yrs | 
+IEF_factsheet | field | Effective Duration : 6.84 yrs | 
+IEF_factsheet | field | Number of Holdings : 16 | 
+IEF_factsheet | field | 30 Day SEC Yield: A standard calculation of yield introduced by the | 
+IEF_factsheet | field | Effective Duration: Effective Duration measures the sensitivity of the | 
+IEF_factsheet | field | may differ from other fund complexes. Effective Duration is measured | 
+IEF_factsheet | field | Weighted Avg Maturity: The average length of time to the repayment | 
+IEF_factsheet | field | Number of Holdings: The number of holdings in the fund excluding | 
+TLT_factsheet | field | Fund (USD) Benchmark (USD) | 
+TLT_factsheet | field | Benchmark -4.74 -30.76 2.16 -7.73 4.29 | 
+TLT_factsheet | field | Benchmark -8.77 0.02 -8.35 -2.68 3.33 | 
+TLT_factsheet | field | Benchmark : ICE US Treasury 20+ Year Bond | 
+TLT_factsheet | field | Net Assets of Fund (M) : $46,233.32 | 
+TLT_factsheet | field | Expense Ratio 0.15% | 
+TLT_factsheet | field | 30 Day SEC Yield : 5.53% | 
+TLT_factsheet | field | Weighted Avg Maturity : 25.98 yrs | 
+TLT_factsheet | field | Effective Duration : 14.63 yrs | 
+TLT_factsheet | field | Number of Holdings : 47 | 
+TLT_factsheet | field | 30 Day SEC Yield: A standard calculation of yield introduced by the | 
+TLT_factsheet | field | Effective Duration: Effective Duration measures the sensitivity of the | 
+TLT_factsheet | field | may differ from other fund complexes. Effective Duration is measured | 
+TLT_factsheet | field | Weighted Avg Maturity: The average length of time to the repayment | 
+TLT_factsheet | field | Number of Holdings: The number of holdings in the fund excluding | 
+LQD_factsheet | field | Fund (USD) Benchmark (USD) | 
+LQD_factsheet | field | Benchmark -1.49 -17.91 9.46 1.13 8.03 | 
+LQD_factsheet | field | Benchmark -3.90 4.73 -1.20 1.85 4.39 | 
+LQD_factsheet | field | Benchmark : iBoxx USD Liquid Investment | 
+LQD_factsheet | field | Net Assets of Fund (M) : $28,273.21 | 
+LQD_factsheet | field | Expense Ratio 0.14% | 
+LQD_factsheet | field | 30 Day SEC Yield : 5.97% | 
+LQD_factsheet | field | Weighted Avg Maturity : 12.62 yrs | 
+LQD_factsheet | field | Effective Duration : 7.51 yrs | 
+LQD_factsheet | field | Number of Holdings : 3,155 | 
+LQD_factsheet | field | 30 Day SEC Yield: A standard calculation of yield introduced by the | 
+LQD_factsheet | field | Effective Duration: Effective Duration measures the sensitivity of the | 
+LQD_factsheet | field | may differ from other fund complexes. Effective Duration is measured | 
+LQD_factsheet | field | Weighted Avg Maturity: The average length of time to the repayment | 
+LQD_factsheet | field | Number of Holdings: The number of holdings in the fund excluding | 
+IVV_factsheet | field | Fund (USD) Benchmark (USD) | 
+IVV_factsheet | field | Benchmark 28.71 -18.11 26.29 25.02 17.88 | 
+IVV_factsheet | field | Benchmark 15.74 22.87 13.78 15.32 8.47 | 
+IVV_factsheet | field | Benchmark : S&P 500 Index | 
+IVV_factsheet | field | Net Assets of Fund (M) : $881,268.88 | 
+IVV_factsheet | field | Expense Ratio 0.03% | 
+IVV_factsheet | field | 30 Day SEC Yield : 0.95% | 
+IVV_factsheet | field | Number of Holdings : 504 | 
+IVV_factsheet | field | 30 Day SEC Yield: A standard calculation of yield introduced by the | 
+IVV_factsheet | field | Number of Holdings: The number of holdings in the fund excluding | 
+SEC_asset_allocation_guide | section | More in this Section | Investor Publications
+SEC_asset_allocation_guide | section | Beginners' Guide to Asset Allocation, Diversification, and Rebalancing | Aug. 27, 2009
+Even if you are new to investing, you may already know some of the most fundamental principles of sound investing. How did you learn them? Throug
+SEC_asset_allocation_guide | section | Asset Allocation 101 | Asset allocation involves dividing an investment portfolio among different asset categories, such as stocks, bonds, and cash. The process of determining which
+SEC_asset_allocation_guide | section | Risk versus Reward | When it comes to investing, risk and reward are inextricably entwined. You've probably heard the phrase "no pain, no gain" - those words come close to summing
+SEC_asset_allocation_guide | section | Investment Choices | While the SEC cannot recommend any particular investment product, you should know that a vast array of investment products exists - including stocks and stock
+SEC_asset_allocation_guide | section | Why Asset Allocation Is So Important | By including asset categories with investment returns that move up and down under different market conditions within a portfolio, an investor can protect again
+SEC_asset_allocation_guide | section | How to Get Started | Determining the appropriate asset allocation model for a financial goal is a complicated task. Basically, you're trying to pick a mix of assets that has the hi
+SEC_asset_allocation_guide | section | The Connection Between Asset Allocation and Diversification | Diversification is a strategy that can be neatly summed up by the timeless adage "Don't put all your eggs in one basket." The strategy involves spreading your
+SEC_asset_allocation_guide | section | Diversification 101 | A diversified portfolio should be diversified at two levels: between asset categories and within asset categories. So in addition to allocating your investment
+SEC_asset_allocation_guide | section | Changing Your Asset Allocation | The most common reason for changing your asset allocation is a change in your time horizon. In other words, as you get closer to your investment goal, you'll l
+SEC_asset_allocation_guide | section | Rebalancing 101 | Rebalancing is bringing your portfolio back to your original asset allocation mix. This is necessary because over time some of your investments may become out
+SEC_asset_allocation_guide | section | When to Consider Rebalancing | You can rebalance your portfolio based either on the calendar or on your investments. Many financial experts recommend that investors rebalance their portfolio
+SEC_asset_allocation_guide | section | Where to Find More Information | For more information on investing wisely and avoiding costly mistakes, please visit the Investor Information section of the SEC's website. You also can learn m
+SEC_asset_allocation_guide | section | Questions or Complaints? | We want to hear from you if you encounter a problem with a financial professional or have a complaint concerning a mutual fund or public company. Please send u
+SEC_saving_investing_guide | section | Page 1 | MAP TO YOUR JOURNEY TO FINANCIAL SECURITY | 1
+Saving and Investing
+A Roadmap To Your Financial Security
+Through Saving and Investing
+SEC_saving_investing_guide | section | Page 2 | VING AND INVESTING
+SEC_saving_investing_guide | section | Page 3 | MAP TO YOUR JOURNEY TO FINANCIAL SECURITY | 1
+Dear Reader
+While money doesn’t grow on trees, it can grow when
+you save and invest wisely.
+Knowing how to secure
+SEC_saving_investing_guide | section | Page 4 | VING AND INVESTING
+SEC_saving_investing_guide | section | Page 5 | MAP TO YOUR JOURNEY TO FINANCIAL SECURITY | 3
+Don’t Wait to Get Started
+YOU CAN DO IT!
+IT’S EASIER THAN YOU THINK.
+No one is born knowing how to save or to inve
+SEC_saving_investing_guide | section | Page 6 | VING AND INVESTING
+Your First Step—Making a
+Financial Plan
+What are the things you want to save and invest for?
+• a home
+• a car
+• an education
+• a comfortable
+SEC_saving_investing_guide | section | Page 7 | MAP TO YOUR JOURNEY TO FINANCIAL SECURITY | 5
+investment option that fits your time frame for meeting each goal.
+Many tools exist to help you put your financial
+SEC_saving_investing_guide | section | Page 8 | VING AND INVESTING
+Subtract your liabilities from your assets. If your assets are larger
+than your liabilities, you have a “positive” net worth. If your liabil-
+SEC_saving_investing_guide | section | Page 9 | MAP TO YOUR JOURNEY TO FINANCIAL SECURITY | 7
+FINDING MONEY TO SAVE OR INVEST
+If you are spending all your income, and never have money to
+save or invest, you’l
+SEC_saving_investing_guide | section | Page 10 | ING AND INVESTING
+Small Savings Add Up
+to Big Money
+How much does a cup of coffee cost you?
+If you buy a cup of coffee every day for $1.00 (an awfully good pric
+SEC_saving_investing_guide | section | Page 11 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 9
+credit limit). Credit cards can make it seem easy to buy expensive
+things when you don’t have the cash in your pock
+SEC_saving_investing_guide | section | Page 12 | VING AND INVESTING
+Making Money Grow
+THE TWO WAYS TO MAKE MONEY
+There are basically two ways to make money.
+1. You work for money.
+Someone pays you to work for
+SEC_saving_investing_guide | section | Page 13 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 11
+THE DIFFERENCES BETWEEN SAVING AND INVESTING
+Saving
+Your “savings” are usually put into the safest places, or prod
+SEC_saving_investing_guide | section | Page 14 | VING AND INVESTING
+THE BASIC TYPES OF PRODUCTS
+Savings Investments
+Savings accounts Bonds
+Certificates of deposit Stocks
+Checking accounts Mutual funds
+Real est
+SEC_saving_investing_guide | section | Page 15 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 13
+“ diversification,” can be neatly summed up as, “Don’t put all
+your eggs in one basket.” Investors also protect th
+SEC_saving_investing_guide | section | Page 16 | VING AND INVESTING
+What are investments all about?
+When you make an investment, you are giving your money
+to a company or enterprise, hoping that it will be suc
+SEC_saving_investing_guide | section | Page 17 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 15
+THE MAIN DIFFERENCES BETWEEN
+STOCKS AND BONDS
+Stocks Bonds
+If the company profits or is perceived as
+having strong
+SEC_saving_investing_guide | section | Page 18 | VING AND INVESTING
+• The company’s officers fail at managing the business well,
+they spend too much money, and their expenses are larger
+than their profits.
+• O
+SEC_saving_investing_guide | section | Page 19 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 17
+What are mutual funds and ETFs?
+A mutual fund or ETF is a pool of money run by a profes-
+sional or group of profes
+SEC_saving_investing_guide | section | Page 20 | VING AND INVESTING
+the holdings of a chosen index, and so shows the same returns as
+an index minus, of course, the annual fees involved in running
+the fund. The
+SEC_saving_investing_guide | section | Page 21 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 19
+WARNING!
+Before You Invest Always Check with the SEC and Your State’s
+Securities Regulator:
+Is the investment regi
+SEC_saving_investing_guide | section | Page 22 | VING AND INVESTING
+In contrast to investment advisers, brokers make recommen-
+dations about specific investments like stocks, bonds, or mutual
+funds. While taki
+SEC_saving_investing_guide | section | Page 23 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 21
+it imposes on you. Do not rely on statements about your ac-
+count that are not in this agreement. Ask for a copy o
+SEC_saving_investing_guide | section | Page 24 | VING AND INVESTING
+home, that allow you to pay back a fixed amount every month,
+when you buy stocks on margin you can be faced with paying
+back the entire margi
+SEC_saving_investing_guide | section | Page 25 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 23
+How Can I Protect Myself?
+ASK QUESTIONS!
+You can never ask a dumb question about your investments
+and the people w
+SEC_saving_investing_guide | section | Page 26 | VING AND INVESTING
+other securities holdings, your financial situation, your means,
+and any other information that your investment professional
+thinks is import
+SEC_saving_investing_guide | section | Page 27 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 25
+IMPORTANT CONTACTS
+SEC NASAA
+100 F Street, N.E. 750 First Street, N.E., Suite 1140
+Washington, D.C. 20549-0213 Was
+SEC_saving_investing_guide | section | Page 28 | VING AND INVESTING
+Let’s say you’ve already met with several investment profes-
+sionals based on recommendations from friends and others you
+trust, and you’ve f
+SEC_saving_investing_guide | section | Page 29 | AP TO YOUR JOURNEY TO FINANCIAL SECURITY | 27
+• How will the investment make money?
+• How is this investment consistent with my investment goals?
+• What must ha
+SEC_saving_investing_guide | section | Page 30 | VING AND INVESTING
+Keep in Touch With Us
+We hope that you’ve found this brochure helpful. Please let us
+know how it can be improved.
+We’ve only covered the basi
+SEC_saving_investing_guide | section | Page 31 | of INVESTOR
+EDUCATION and ADVOCACY
+1-800-732-0330
+Investor.gov
+SEC Pub. 009 (06/11)
+FINRA_risk | section | Risk | All investments carry some degree of risk. Stocks, bonds, mutual funds and exchange-traded funds can lose value—even their entire value—if market conditions so
+FINRA_risk | section | What Is Risk? | When you invest, you make choices about what to do with your financial assets. Risk is any uncertainty with respect to your investments that has the potential
+FINRA_risk | section | Risk and Reward | The level of risk associated with a particular investment or asset class typically correlates with the level of return the investment might achieve. The ration
+FINRA_risk | section | Time Can Be Your Friend or Foe | Based on historical data, holding a broad portfolio of stocks over an extended period of time (for instance a large-cap portfolio like the S&P 500 over a 20-ye
+FINRA_risk | section | Managing Risk | You cannot eliminate investment risk. But two basic investment strategies—asset allocation and diversification—can help manage both systemic risk (risk affecti
+POL_perfiles_riesgo | section | 1. Objetivo | Establecer la metodología para clasificar a cada cliente en un perfil de riesgo (conservador, moderado o agresivo) y definir qué tipos de activos y qué niveles
+POL_perfiles_riesgo | section | 2. Alcance | Aplica a todos los clientes de personas naturales con cuentas de inversión, a los asesores de inversión y a cualquier herramienta automatizada (incluidos los a
+POL_perfiles_riesgo | section | 3. Cuestionario de perfilamiento | El perfil se determina mediante un cuestionario de diez preguntas que evalúa cinco dimensiones: horizonte de inversión, objetivo de la inversión, conocimiento
+POL_perfiles_riesgo | section | 4. Descripción de los perfiles | 4.1 Perfil conservador
+Prioriza la preservación del capital y la liquidez. Acepta rentabilidades bajas a cambio de baja volatilidad. Su horizonte típico es men
+POL_perfiles_riesgo | section | 4.1 Perfil conservador | Prioriza la preservación del capital y la liquidez. Acepta rentabilidades bajas a cambio de baja volatilidad. Su horizonte típico es menor a tres años. La caíd
+POL_perfiles_riesgo | section | 4.2 Perfil moderado | Busca un equilibrio entre crecimiento y estabilidad. Acepta fluctuaciones de corto plazo para obtener mayor rentabilidad en un horizonte de tres a siete años.
+POL_perfiles_riesgo | section | 4.3 Perfil agresivo | Prioriza el crecimiento del capital en el largo plazo y acepta alta volatilidad. Su horizonte es mayor a siete años. La caída máxima tolerada de la cartera en
+POL_perfiles_riesgo | section | 5. Clasificación de riesgo de los activos | Cada activo se clasifica en una escala de riesgo de 1 (más bajo) a 5 (más alto):
+- Nivel 1: depósitos, fondos de mercado monetario y letras del Tesoro de corto
+POL_perfiles_riesgo | section | 6. Vigencia y actualización del perfil | El perfil tiene una vigencia de doce meses. Al vencer, el cliente debe completar nuevamente el cuestionario antes de realizar nuevas compras. También debe actu
+POL_perfiles_riesgo | section | 7. Responsabilidades | El asesor es responsable de verificar el perfil vigente antes de proponer una operación. Los agentes de IA deben consultar el perfil mediante la herramienta de
+POL_limites_concentracion | section | 1. Objetivo | Evitar que la cartera de un cliente quede expuesta en exceso a un solo emisor, sector o activo, y establecer límites operativos por orden para reducir errores
+POL_limites_concentracion | section | 2. Límites de concentración por emisor | El valor de mercado de la posición en un solo emisor, después de ejecutar la orden, no puede superar los siguientes porcentajes del valor total de la cartera d
+POL_limites_concentracion | section | 3. Límites de concentración por sector | La exposición agregada a un solo sector económico (por ejemplo, tecnología o semiconductores), sumando acciones individuales del sector, no puede superar el 25
+POL_limites_concentracion | section | 4. Límites por orden | - Monto máximo por orden individual: USD 25,000 o el 20% del valor de la cartera, lo que sea menor.
+- Número máximo de órdenes de compra por cliente por día: c
+POL_limites_concentracion | section | 5. Confirmación obligatoria | Toda orden propuesta por un agente de IA requiere confirmación explícita del cliente o del asesor antes de su envío. El agente debe mostrar un resumen con el s
+POL_limites_concentracion | section | 6. Excepciones | Las excepciones a los límites de concentración requieren aprobación escrita del Comité de Riesgos y no pueden ser otorgadas por un asesor individual ni por un
+POL_limites_concentracion | section | 7. Monitoreo | El área de Riesgos revisa diariamente las posiciones que superen el 90% de su límite y notifica al asesor responsable. Si una posición supera su límite por mov
+POL_idoneidad | section | 1. Principio general | Una recomendación es idónea cuando es coherente con el perfil de riesgo, los objetivos, el horizonte de inversión, la situación financiera y el conocimiento de
+POL_idoneidad | section | 2. Validaciones obligatorias antes de proponer una compra | 1. Perfil vigente: el cliente debe tener un perfil de riesgo con menos de doce meses de antigüedad.
+2. Compatibilidad de riesgo: el nivel de riesgo del activo
+POL_idoneidad | section | 3. Clientes vulnerables | Se consideran clientes vulnerables los mayores de 70 años, los clientes que declaran no tener experiencia en inversiones y los clientes cuya principal fuente d
+POL_idoneidad | section | 4. Información que debe acompañar una recomendación | Toda recomendación debe incluir: la justificación vinculada al perfil del cliente, los principales riesgos del activo según sus documentos oficiales, las fuent
+POL_idoneidad | section | 5. Conductas prohibidas | - Prometer rentabilidades o afirmar que una inversión "no puede perder".
+- Recomendar un activo basándose únicamente en noticias recientes o en rumores de rede
+POL_idoneidad | section | 6. Registro y trazabilidad | Cada recomendación y cada orden deben quedar registradas con la fecha, el cliente, el perfil vigente, las validaciones ejecutadas y su resultado, las fuentes c

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+# large / rebuildable artifacts
+data/raw/*
+!data/raw/manifest.json
+data/parsed/
+artifacts/
+mlflow.db
+mlartifacts/
+mlruns/

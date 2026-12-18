@@ -1,0 +1,20 @@
+id: EXP-001
+name: baseline
+parent: null
+hypothesis: >
+  Naive RAG as most tutorials ship it: fixed 1000-char windows (no overlap, structure ignored, no contextual
+  header), a small English-only embedding model, dense search only. Establishes the score to beat.
+golden: eval/golden/retrieval_v1.yaml
+ingestion:
+  chunker: fixed
+  chunk_size: 1000
+  overlap: 0
+  contextual_header: false
+  embedding_model: BAAI/bge-small-en-v1.5
+retrieval:
+  top_k: 8
+  candidates: 24
+  dense: true
+  lexical: false
+  rerank_model: null
+  metadata_filter: false

@@ -1,0 +1,133 @@
+# Convenciones comunes (aplican a todos los SPEC-*.md)
+
+## Tech stack
+| Capa | Elección | Estado |
+|---|---|---|
+| Lenguaje y entorno | Python ≥ 3.12, `uv` | ya existe |
+| Agentes | `agent-framework` (MAF, Python) · `agent-framework-anthropic` (`--pre`, solo para el juez) · `mcp>=2.2,<3` | se agrega |
+| LLM y embeddings | `openai` (SDK oficial) · Anthropic vía MAF | se agrega |
+| API | `fastapi`, `uvicorn`, `pydantic-settings` | se agrega |
+| Datos | `qdrant-client` (embebido), `sqlite3` (stdlib), `numpy`, `pandas`, `pyyaml` | ya existe |
+| Ingesta | `httpx`, `beautifulsoup4`, `lxml`, `pypdf`, `fastembed` (respaldo local + rerank), `rank-bm25` | ya existe |
+| Dev | `pytest`, `pytest-asyncio`, `respx` (simula HTTP, también el del SDK `openai`), `ruff` | se agrega |
+| Se quita | `mlflow` | se borra |
+
+Aprobar los specs implica aprobar esta lista de dependencias. Cualquier otra requiere preguntar.
+
+## Variables de entorno (`.env`, nunca versionado; `.env.example` con placeholders)
+```
+OPENAI_API_KEY=            OPENAI_CHAT_MODEL=           OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+ANTHROPIC_API_KEY=         ANTHROPIC_CHAT_MODEL=claude-sonnet-5-5
+ALPACA_API_KEY=            ALPACA_SECRET_KEY=           ALPACA_PAPER_TRADE=true
+ALPACA_TOOLSETS=account,trading,stock-data,news,assets
+SEC_USER_AGENT="AsesorIA-research-bot <email>"           EMBED_THREADS=8
+ASESORIA_API_KEY=          ORDER_MODE=live_paper        # live_paper | dry_run
+ENABLE_SENSITIVE_DATA=false
+```
+Las lee un único `common/settings.py` (pydantic-settings). Ningún módulo lee `os.environ` directamente, salvo el código heredado que se migre.
+
+## Commands
+```
+uv sync                                               # instala (incluye el grupo dev)
+uv run ruff check . && uv run ruff format --check .   # lint
+uv run pytest -m "not online" -q                      # tests sin red (antes de cada commit)
+uv run pytest -m online -q                            # tests con red: OpenAI, SEC, Alpaca (manual)
+uv run python -m ingestion.download                   # corpus → data/raw (+ manifest)
+uv run python -m ingestion.parse                      # → data/parsed
+uv run python -m ingestion.pipeline <exp>/config.yaml # → índice versionado
+uv run python -m ingestion.verify <index_id>          # integridad + autobúsqueda
+uv run python -m evaluation.retrieval.run <exp_dir> --split dev
+uv run python -m knowledge.build                      # → data/knowledge.db
+uv run python -m knowledge.ops init --seed            # → data/ops.db (no borra nada sin --reset)
+uv run python scripts/spike_alpaca.py                 # spike de MCP (manual)
+uv run uvicorn api.main:app --reload                  # API (ola 2)
+```
+
+## Project structure
+```
+common/            settings, paths, hashing, embeddings (local | openai)
+ingestion/         download, parse, sections (clasificación), chunking, pipeline, verify
+retrieval/         index, stages, query_filters, pipeline, fragments
+knowledge/         build, xbrl, repo (knowledge.db) · ops (ops.db) · schema_*.sql
+advisor/           (ola 2) agent, prompts/, tools/, policy/, mcp_alpaca.py, middleware.py
+api/               (ola 2) main.py
+evaluation/        retrieval/ (lo actual, movido) · agent/ (ola 3)
+config/            corpus.yaml · runtime.yaml · assets.yaml · xbrl_metrics.yaml · etf_facts.yaml · policy_rules.yaml
+data/              raw/ parsed/ policies/ clients/ · knowledge.db · ops.db (los .db, gitignored)
+eval/golden/       retrieval_v1.yaml · retrieval_v2.yaml · e2e_v1.yaml (ola 3)
+experiments/       EXP-*/config.yaml + results/ · LEADERBOARD.md
+scripts/           spikes y utilidades manuales
+tests/             unit/ · integration/ (marker online) · api/ · fixtures/
+docs/specs/        este mapa, convenciones y SPEC-<module-id>.md
+```
+
+## Code style
+Es el estilo del código existente: docstring de módulo que explica **por qué**, `from __future__ import annotations`, type hints, líneas ≤ 118 y sin abstracciones especulativas. Los identificadores de código van en inglés. **Los nombres y descripciones de tools que ve el LLM van en español**: el docstring de una tool es parte del prompt.
+
+```python
+"""Company tools: numbers come from knowledge.db (exact, citable), never from the LLM."""
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+from knowledge import repo
+
+
+class ToolError(BaseModel):
+    status: Literal["error"] = "error"
+    code: str                 # unknown_ticker | no_data | invalid_metric | ...
+    message: str              # en español, accionable para el LLM
+    retryable: bool = False
+
+
+def fundamentales(ticker: Annotated[str, Field(description="Ticker, p. ej. AAPL")],
+                  metricas: list[str], periodo: Literal["anual", "trimestral"] = "anual",
+                  n: int = 4) -> dict:
+    """Cifras financieras oficiales (SEC XBRL) de una empresa, con cita [F#]. Úsala para números."""
+    try:
+        return repo.fundamentales(ticker.upper(), metricas, periodo, n).model_dump()
+    except repo.UnknownTicker:
+        return ToolError(code="unknown_ticker", message=f"{ticker} no está en el catálogo").model_dump()
+```
+Reglas:
+- **Las tools nunca lanzan excepciones al LLM:** devuelven `ToolError`.
+- **Las funciones de dominio son puras y testeables sin red.** La red se aísla en adaptadores.
+- **Todo artefacto derivado se versiona por hash de sus entradas**: índice, `knowledge.db`, caché de embeddings.
+
+## Testing strategy
+| Nivel | Dónde | Red | Cuándo corre |
+|---|---|---|---|
+| Unit | `tests/unit/` | no (`respx`, fakes, reloj falso) | cada commit |
+| Calidad de datos | `tests/unit/test_*_quality.py` (sobre artefactos construidos) | no | después de construir |
+| Integración online | `tests/integration/`, `@pytest.mark.online` | sí | manual, antes de un hito |
+| API | `tests/api/` (TestClient + agente falso) | no | cada commit (ola 2) |
+| Evaluación | `evaluation/*` (golden sets) | sí | por experimento o hito |
+
+Cobertura: ≥ 90% de líneas en módulos deterministas (`knowledge`, `advisor/policy`, `advisor/tools/calculator.py`, `retrieval/fragments`). No se fija meta para adaptadores de red.
+
+## Boundaries
+- **Siempre:**
+  - Correr `pytest -m "not online"` y `ruff` antes de cada commit.
+  - Leer secretos solo vía `settings`.
+  - Cambiar **una variable por experimento** y registrar la decisión en `LEADERBOARD.md`.
+  - Comparar solo dentro del mismo corpus y la misma versión del golden.
+  - Paper trading.
+- **Preguntar primero:**
+  - Dependencias fuera de la lista de arriba.
+  - Cambiar la evidencia del golden.
+  - Cambiar un esquema SQL ya aprobado.
+  - Agregar toolsets MCP.
+  - Mirar el split **test** más de una vez.
+  - Gastar más de USD 5 acumulados en APIs.
+  - Borrar datos de `ops.db`.
+- **Nunca:**
+  - Versionar `.env` o claves.
+  - `ALPACA_PAPER_TRADE=false`.
+  - Exponer `close_all_positions` o `cancel_all_orders`.
+  - Text-to-SQL.
+  - Que el LLM decida la idoneidad.
+  - Generar la verdad del golden con un LLM.
+  - Borrar o saltar tests para que pasen.
+  - `git push --force`.

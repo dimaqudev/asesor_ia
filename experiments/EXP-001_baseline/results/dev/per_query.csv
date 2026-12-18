@@ -1,0 +1,55 @@
+id,stratum,lang,group,answerable,confidence,latency_ms,hit@1,hit@k,mrr@k,ndcg@k,precision@k,evidence_recall@k,candidate_recall,first_rank,n_relevant_in_index,q
+r01,risk_10k,es,aapl-supply,True,0.632108171641524,322.9,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,2,¿Qué riesgos menciona Apple en su último reporte anual sobre su dependencia de socios de manufactura fuera de EE. UU.?
+r02,risk_10k,es,aapl-fx,True,0.6565653500426443,30.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,2,¿Cómo afecta el tipo de cambio del dólar a los resultados de Apple según su 10-K?
+r03,risk_10k,en,aapl-ai,True,0.730803460991224,25.6,0.0,1.0,0.5,0.34519134224686937,0.25,1.0,1.0,2,5,What does Apple's latest annual report say about risks from artificial intelligence?
+r05,risk_10k,es,aapl-cyber,True,0.6655270327267825,25.5,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,5,¿Apple menciona riesgos por incidentes de ciberseguridad y fuga de información confidencial?
+r06,risk_10k,es,aapl-tax,True,0.6809188127102459,26.3,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Qué riesgos fiscales o de cambios en tasas impositivas reporta Apple en su 10-K?
+r07,risk_10k,es,aapl-carriers,True,0.5988397132428177,24.7,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,1,¿Qué riesgo identifica Apple respecto a los operadores móviles y revendedores?
+r09,risk_10k,es,nvda-customers,True,0.6923640480059373,17.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,3,¿Qué dice NVIDIA sobre la concentración de sus ventas en pocos socios y clientes?
+r10,risk_10k,en,nvda-climate,True,0.759106667518853,12.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,3,What climate-related risks does NVIDIA disclose in its annual report?
+r11,risk_10k,es,nvda-export,True,0.7119785076715739,14.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,27,¿Cómo afectan las restricciones de exportación a NVIDIA según su último 10-K?
+r12,risk_10k,es,nvda-defects,True,0.6830161955908824,13.4,1.0,1.0,1.0,0.6366824387328317,0.25,1.0,1.0,1,4,¿Qué riesgos relacionados con defectos en sus productos menciona NVIDIA?
+r13,risk_10k,es,nvda-control,True,0.7009791104668234,13.1,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,2,¿El acuerdo de NVIDIA con Microsoft puede dificultar un cambio de control de la empresa?
+r15,risk_10k,es,msft-competition,True,0.6752504001292701,13.3,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,4,¿Qué riesgos de competencia entre ecosistemas de plataformas describe Microsoft en su reporte anual?
+r16,risk_10k,es,msft-security,True,0.6599392632483697,15.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,6,¿Qué dice Microsoft sobre el desarrollo y despliegue de medidas defensivas de ciberseguridad?
+r17,risk_10k,es,msft-abuse,True,0.6448471285950728,13.4,0.0,1.0,0.3333333333333333,0.5,0.125,1.0,1.0,3,1,¿Qué menciona Microsoft sobre abusos en sus plataformas de publicidad y videojuegos?
+r19,risk_10k,es,msft-security,True,0.6274179518770422,14.1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Microsoft reportó que un atacante logró acceder a sus repositorios de código fuente?
+r20,risk_10k,en,msft-climate,True,0.7583962708626476,12.2,0.0,1.0,0.16666666666666666,0.3562071871080222,0.125,1.0,1.0,6,1,What does Microsoft say about the long-term effects of climate change on its industry?
+f02,fact_10k,es,msft-employees,True,0.6251205019668009,13.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Cuántas personas empleaba Microsoft a tiempo completo al 30 de junio de 2026?
+f03,fact_10k,en,nvda-employees,True,0.7543939585461519,14.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,"How many employees did NVIDIA have at the end of fiscal year 2026, and how many work in R&D?"
+f04,fact_10k,es,nvda-customers,True,0.6963212354109327,17.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,3,¿Qué porcentaje de los ingresos de NVIDIA provino de su principal cliente directo en el año fiscal 2026?
+f05,fact_10k,es,msft-azure,True,0.6501478667222502,14.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Cuánto creció el ingreso de Azure según el último reporte anual de Microsoft?
+f08,fact_10k,es,aapl-iphone,True,0.6908142667750757,12.2,0.0,1.0,0.2,0.38685280723454163,0.125,1.0,1.0,5,1,¿Por qué aumentaron las ventas netas de iPhone en 2026?
+f09,fact_10k,es,msft-openai,True,0.7084030056288575,14.1,0.0,1.0,0.3333333333333333,0.5,0.125,1.0,1.0,3,1,¿Desde qué año tiene Microsoft su alianza estratégica con OpenAI?
+q01,fact_10q,es,aapl-buyback,True,0.6522921839858538,16.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Cuántas acciones recompró Apple en los nueve meses terminados el 27 de junio de 2026 y por qué monto?
+q03,fact_10q,es,nvda-hf,True,0.6553771629759436,14.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿NVIDIA acordó adquirir Hugging Face? ¿Cuándo?
+q04,fact_10q,es,nvda-controls,True,0.7194312106272138,13.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,5,¿NVIDIA reportó debilidades materiales en su control interno en su último reporte trimestral?
+e01,etf,es,etf-fees,True,0.7240611591587744,11.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Cuál es el expense ratio del ETF AGG?
+e03,etf,en,etf-benchmark,True,0.7257315408418269,12.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,Which index does the IEF ETF track?
+e05,etf,es,etf-yield,True,0.7099789359165993,12.3,0.0,1.0,0.125,0.31546487678572877,0.125,1.0,1.0,8,1,¿Cuál es el 30 Day SEC Yield del ETF IEF?
+e06,multi,es,etf-fees,True,0.6651692420678716,13.9,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0,2,¿Qué índice replica IVV y cuál es su expense ratio?
+p02,policy,es,pol-perfiles,True,0.6912159784466887,13.6,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Cuál es la caída máxima tolerada para un cliente conservador?
+p03,policy,es,pol-clasificacion,True,0.6777194592321082,13.6,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Puede un cliente moderado comprar acciones de semiconductores con beta mayor a 1.5?
+p05,policy,es,pol-orden,True,0.6610705490535134,12.9,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Cuál es el monto máximo permitido por orden individual?
+p06,policy,es,pol-orden,True,0.7303580703700889,13.3,0.0,1.0,0.14285714285714285,0.3333333333333333,0.125,1.0,1.0,7,1,¿Cuánto tiempo es válida la confirmación de una orden propuesta por el agente?
+p07,policy,es,pol-excepciones,True,0.7273354711584216,13.2,0.0,1.0,0.5,0.6309297535714575,0.125,1.0,1.0,2,1,¿Quién puede aprobar excepciones a los límites de concentración?
+p08,policy,es,pol-vulnerables,True,0.7188479765732138,12.3,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Qué clientes se consideran vulnerables?
+p09,policy,es,pol-validaciones,True,0.7957137397448617,13.7,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Qué validaciones de idoneidad se deben hacer antes de proponer una compra?
+p10,policy,es,pol-prohibidas,True,0.7274384847111441,13.1,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Qué conductas están prohibidas para asesores y agentes de IA?
+p11,policy,es,pol-vigencia,True,0.7529218340869036,14.2,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0,1,"Si el perfil de riesgo del cliente está vencido, ¿qué operaciones puede realizar?"
+p13,policy,es,pol-registro,True,0.7031857760425722,13.7,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,¿Durante cuánto tiempo se conservan los registros de recomendaciones y órdenes?
+d02,education,es,edu-allocation,True,0.6878409050154921,13.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Por qué es importante la asignación de activos?
+d03,education,en,edu-allocation,True,0.7903940972451611,12.6,1.0,1.0,1.0,1.0,0.125,1.0,1.0,1,1,What is the connection between asset allocation and diversification?
+d04,education,es,edu-risk,True,0.6907337679818724,12.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Cómo se puede gestionar el riesgo de inversión?
+d05,education,es,edu-risk,True,0.6962754467664642,13.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,2,¿Cómo influye el horizonte de tiempo en el riesgo de invertir en acciones?
+d06,education,es,edu-stocks-bonds,True,0.6378548047801568,12.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,2,¿Cuáles son las principales diferencias entre acciones y bonos?
+d08,education,es,edu-margin,True,0.6639160309689565,12.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,1,¿Qué riesgo tiene comprar acciones con margen?
+m04,multi,es,pol-clasificacion,True,0.7184984814351049,14.2,1.0,1.0,1.0,0.8175295903539445,0.25,1.0,1.0,1,2,¿Es idóneo recomendar acciones de NVDA a un cliente de 75 años con perfil agresivo?
+u02,unanswerable,es,un-price,False,0.6219147429101515,12.7,,,,,,,,,,¿Cuál fue el precio de cierre de la acción de Apple ayer?
+u03,unanswerable,es,un-bnd,False,0.7186171340152259,12.7,,,,,,,,,,¿Cuál es el expense ratio del ETF BND de Vanguard?
+u04,unanswerable,es,un-crypto,False,0.6699416420304094,14.8,,,,,,,,,,¿Cuál es la política interna para recomendar criptomonedas como Bitcoin a clientes agresivos?
+u05,unanswerable,es,un-bcrp,False,0.6345148120854847,15.3,,,,,,,,,,¿Cuál es la tasa de interés de referencia del BCRP este mes?
+u06,unanswerable,en,un-aws,False,0.6960160904669501,11.6,,,,,,,,,,What was Amazon Web Services revenue last quarter?
+u07,unanswerable,es,un-bcp,False,0.6183525316564527,12.1,,,,,,,,,,¿Cuántas agencias tiene el Banco de Crédito del Perú?
+u08,unanswerable,es,un-scco,False,0.641580633575791,12.3,,,,,,,,,,¿Qué dividendos pagó Southern Copper en 2025?
+u09,unanswerable,es,un-realestate,False,0.7548816475261575,14.8,,,,,,,,,,¿Cuál es el límite de concentración para fondos inmobiliarios (REITs) según la política interna?

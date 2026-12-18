@@ -1,7 +1,7 @@
 """Ingestion entry point: parsed docs -> chunks -> embeddings -> versioned index.
 
-An index version is identified by a hash of (parse version, document hashes, ingestion config). Building the
-same config twice is a no-op; a new config gets a new folder + Qdrant collection, so experiments never
+An index version is identified by a hash of (parse version, chunk version, document hashes, ingestion config).
+Building the same config twice is a no-op; a new config gets a new folder + Qdrant collection, so experiments never
 overwrite each other and rolling back is just pointing at an older index id.
 
 Output contract (the ONLY thing retrieval reads):
@@ -25,14 +25,15 @@ import yaml
 from common.embeddings import Embedder
 from common.hashing import point_uuid, stable_hash
 from common.paths import INDEXES, PARSED, QDRANT
-from ingestion.chunking import chunk_document
+from ingestion.chunking import CHUNK_VERSION, chunk_document
 from ingestion.parse import PARSE_VERSION, load_all_parsed
 
 INGESTION_KEYS = ("chunker", "chunk_size", "overlap", "min_section_chars", "contextual_header", "embedding_model")
 
 
 def index_id_for(cfg: dict, docs) -> str:
-    key = {"parse": PARSE_VERSION, "docs": sorted(d.meta["sha256"][:16] for d in docs),
+    key = {"parse": PARSE_VERSION, "chunk_version": CHUNK_VERSION,
+           "docs": sorted(d.meta["sha256"][:16] for d in docs),
            "cfg": {k: cfg.get(k) for k in INGESTION_KEYS}}
     return f"idx_{stable_hash(key)}"
 
@@ -65,7 +66,8 @@ def build_index(cfg: dict, force: bool = False) -> str:
 
     lengths = [len(c.text) for c in chunks]
     manifest = {
-        "index_id": index_id, "parse_version": PARSE_VERSION, "config": {k: cfg.get(k) for k in INGESTION_KEYS},
+        "index_id": index_id, "parse_version": PARSE_VERSION, "chunk_version": CHUNK_VERSION,
+        "config": {k: cfg.get(k) for k in INGESTION_KEYS},
         "embedding_model": cfg["embedding_model"], "dim": int(vectors.shape[1]),
         "n_docs": len(docs), "n_chunks": len(chunks),
         "chunk_chars": {"mean": float(np.mean(lengths)), "p50": float(np.median(lengths)),
@@ -87,7 +89,7 @@ def _write_qdrant(index_id: str, chunks, vectors: np.ndarray) -> None:
             client.delete_collection(index_id)
         client.create_collection(index_id, vectors_config=models.VectorParams(
             size=vectors.shape[1], distance=models.Distance.COSINE))
-        for keyword in ("doc_id", "ticker", "doc_type", "period_end", "language"):
+        for keyword in ("doc_id", "ticker", "doc_type", "period_end", "language", "section_kind"):
             client.create_payload_index(index_id, keyword, models.PayloadSchemaType.KEYWORD)
         batch = 256
         for i in range(0, len(chunks), batch):

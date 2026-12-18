@@ -14,8 +14,8 @@ Definition of Done (todas las tareas):
 ### T0: Primer commit ★ (XS)
 **Descripción:** El repo no tiene commits. Se versiona el estado actual antes de cualquier limpieza, para que todo sea reversible.
 **Criterios de aceptación:**
-- [ ] `git log` muestra 1 commit en `main`.
-- [ ] `git ls-files` no incluye `.env`, `data/raw/*` (salvo `manifest.json`), `data/parsed/`, `artifacts/`, `mlflow.db` ni `mlruns/`.
+- [x] `git log` muestra 1 commit en `main`.
+- [x] `git ls-files` no incluye `.env`, `data/raw/*` (salvo `manifest.json`), `data/parsed/`, `artifacts/`, `mlflow.db` ni `mlruns/`.
 **Verificación:** `git status` limpio; revisar `git ls-files | grep -iE "env|key|secret"` (vacío salvo `.env.example`).
 **Dependencias:** ninguna · **Archivos:** `.gitignore` (si falta algo)
 
@@ -28,9 +28,9 @@ Definition of Done (todas las tareas):
 - Contrato vacío de `ingestion/sections.py` (`SectionInfo` + firma de `classify`).
 - Actualizar `.env.example` y configurar pytest (markers `online`, `asyncio`) y ruff.
 **Criterios de aceptación:**
-- [ ] `uv sync` limpio, sin `mlflow`.
-- [ ] `Settings()` lee el `.env`; una clave faltante da un error claro solo al usarse.
-- [ ] `uv run python -m evaluation.run experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
+- [x] `uv sync` limpio, sin `mlflow`.
+- [x] `Settings()` lee el `.env`; una clave faltante da un error claro solo al usarse.
+- [x] `uv run python -m evaluation.run experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
 **Verificación:** `uv run pytest -m "not online" -q` (test de settings); se borran `mlflow.db` y `mlruns/`.
 **Dependencias:** T0 · **Archivos:** `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `ingestion/sections.py` (contrato), `.env.example`, `evaluation/run.py`, `tests/unit/test_settings.py`, `tests/unit/test_paths.py`
 
@@ -41,8 +41,8 @@ Definition of Done (todas las tareas):
 ### T2: Fábrica `make_alpaca_tool` ★ (S)
 **Descripción:** `advisor/mcp_alpaca.py` con `ALPACA_ALLOWLIST`, `APPROVAL_MODE` y las validaciones MM-1 y MM-4 ([SPEC-market-mcp](../docs/specs/SPEC-market-mcp.md)).
 **Criterios de aceptación:**
-- [ ] Con settings válidos, construye un `MCPStdioTool` con la allowlist y `place_stock_order` en `always_require_approval` y `default` explícito.
-- [ ] `ALPACA_PAPER_TRADE != "true"` o una clave faltante → excepción sin valores de claves.
+- [x] Con settings válidos, construye un `MCPStdioTool` con la allowlist y `place_stock_order` en `always_require_approval` y `default` explícito.
+- [x] `ALPACA_PAPER_TRADE != "true"` o una clave faltante → excepción sin valores de claves.
 **Verificación:** `uv run pytest tests/unit/test_mcp_alpaca.py -q`
 **Dependencias:** T1 · **Archivos:** `advisor/__init__.py`, `advisor/mcp_alpaca.py`, `tests/unit/test_mcp_alpaca.py`
 
@@ -95,9 +95,9 @@ Definition of Done (todas las tareas):
 ### T7: `OpenAIEmbedder` + caché ★ (M) · requiere `OPENAI_API_KEY`
 **Descripción:** Prefijos `openai:<model>[@dims]` y `local:` en `common/embeddings.py`. Lotes de 128, reintentos, validación de salida y caché SQLite por `(model, dims, sha256)`. Se cuentan tokens y costo.
 **Criterios de aceptación:**
-- [ ] Unit (`respx`): lotes y orden, 429 → reintento → OK, 401 → error claro, caché sin llamada, NaN → error.
-- [ ] Online: dimensión 1536, norma 1, mismo texto dos veces con coseno ≥ 0.999 y sanidad multilingüe.
-- [ ] Las configs sin prefijo (EXP-001 y EXP-002) siguen usando fastembed.
+- [x] Unit (`respx`): lotes y orden, 429 → reintento → OK, 401 → error claro, caché sin llamada, NaN → error.
+- [ ] Online: dimensión 1536, norma 1, mismo texto dos veces con coseno ≥ 0.999 y sanidad multilingüe. *(pendiente: falta OPENAI_API_KEY)*
+- [x] Las configs sin prefijo (EXP-001 y EXP-002) siguen usando fastembed.
 **Verificación:** `uv run pytest tests/unit/test_embeddings.py -q` · `uv run pytest -m online tests/integration/test_embeddings_online.py -q`
 **Dependencias:** T1 · **Archivos:** `common/embeddings.py`, `common/emb_cache.py`, `tests/unit/test_embeddings.py`, `tests/integration/test_embeddings_online.py`
 
@@ -108,7 +108,7 @@ Definition of Done (todas las tareas):
 - Regla del 20-F en `classify` (riesgos entre "D. Risk Factors" y el siguiente apartado con letra).
 - `currency: PEN` en la metadata.
 **Criterios de aceptación:**
-- [ ] El manifest tiene 24 docs. Los sha256 de los 23 anteriores no cambian.
+- [x] El manifest tiene 24 docs. Los sha256 de los 23 anteriores no cambian.
 - [ ] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test.
 **Verificación:** `uv run python -m ingestion.download && uv run python -m ingestion.parse` · comparar los sha256 · `uv run pytest tests/unit/test_sections.py -q`
 **Dependencias:** T6 · **Archivos:** `ingestion/download.py`, `config/corpus.yaml`, `ingestion/sections.py`, `ingestion/parse.py` (si hace falta), `tests/unit/test_sections.py`

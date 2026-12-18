@@ -3,15 +3,42 @@ name = "asesoria"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "agent-framework-core>=1.29.0",
+    "agent-framework-openai>=1.19.1",
     "beautifulsoup4>=4.15.0",
     "fastembed>=0.10.0",
     "httpx>=0.29.0",
     "lxml>=6.2.1",
-    "mlflow>=3.18.2",
+    "mcp>=2.3.0",
     "numpy>=2.5.5",
+    "openai>=3.74.0",
     "pandas>=3.1.2",
+    "pydantic-settings>=2.16.4",
     "pypdf>=7.4.1",
     "pyyaml>=6.0.5",
     "qdrant-client>=1.20.1",
     "rank-bm25>=0.2.2",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["online: needs network and real credentials (OpenAI, SEC, Alpaca); run explicitly with -m online"]
+
+[tool.ruff]
+line-length = 118
+target-version = "py312"
+extend-exclude = [".venv", "artifacts", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

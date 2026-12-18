@@ -65,7 +65,7 @@ class LexicalStage:
 def rrf(rankings: list[Ranked], weights: list[float], k: int = 60) -> Ranked:
     """Reciprocal Rank Fusion: uses ranks, not scores (scores of BM25 and cosine are not comparable)."""
     fused: dict[int, float] = {}
-    for ranking, w in zip(rankings, weights):
+    for ranking, w in zip(rankings, weights, strict=True):
         for rank, (idx, _) in enumerate(ranking):
             fused[idx] = fused.get(idx, 0.0) + w / (k + rank + 1)
     return sorted(fused.items(), key=lambda x: -x[1])

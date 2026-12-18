@@ -1,8 +1,7 @@
-"""Run one experiment end to end and track it MLflow-style.
+"""Run one experiment end to end and record it (results are plain files, versioned in git).
 
   experiments/<EXP>/config.yaml        hypothesis + ingestion + retrieval config (the only thing you edit)
   experiments/<EXP>/results/<split>/   metrics.json, per_query.csv, retrievals.jsonl, comparison.json
-  mlflow.db                            same run in MLflow (params, metrics, tags, artifacts) -> `mlflow ui`
   experiments/LEADERBOARD.md           regenerated after every run
 
 Run:  uv run python -m evaluation.run experiments/EXP-001_baseline [--split dev|test]
@@ -12,12 +11,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
 import re
 from collections import defaultdict
 from pathlib import Path
-
-os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import yaml
 
@@ -26,9 +22,6 @@ from evaluation.golden import load_golden
 from evaluation.metrics import HEADLINE, aggregate, overlaps, paired, score_case
 from ingestion.pipeline import build_index
 from retrieval.pipeline import Retriever
-
-MLFLOW_URI = f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}"
-MLFLOW_EXPERIMENT = "asesoria-retrieval"
 
 
 def run(exp_dir: Path, split: str) -> dict:
@@ -87,7 +80,6 @@ def run(exp_dir: Path, split: str) -> dict:
         for t in traces:
             f.write(json.dumps(t, ensure_ascii=False) + "\n")
 
-    _log_mlflow(cfg, exp_dir, out, agg, split, index_id)
     write_leaderboard()
     return agg
 
@@ -115,34 +107,6 @@ def _load_rows(path: Path) -> list[dict]:
     return rows
 
 
-def _flatten(d: dict, prefix: str = "") -> dict:
-    out = {}
-    for k, v in d.items():
-        key = f"{prefix}{k}"
-        out.update(_flatten(v, key + ".") if isinstance(v, dict) else {key: v})
-    return out
-
-
-def _mlflow_name(metric: str) -> str:
-    return re.sub(r"[^\w\-\. /]", "_", metric.replace("@", "_at_"))
-
-
-def _log_mlflow(cfg, exp_dir, out, agg, split, index_id) -> None:
-    import mlflow
-    mlflow.set_tracking_uri(MLFLOW_URI)
-    mlflow.set_experiment(MLFLOW_EXPERIMENT)
-    with mlflow.start_run(run_name=f"{cfg['id']}-{cfg['name']}-{split}"):
-        mlflow.log_params(_flatten({"ingestion": cfg["ingestion"], "retrieval": cfg.get("retrieval") or {}}))
-        mlflow.set_tags({"experiment_id": cfg["id"], "parent": cfg.get("parent") or "", "split": split,
-                         "index_id": index_id, "golden": cfg["golden"],
-                         "hypothesis": cfg.get("hypothesis", "")[:5000]})
-        metrics = {_mlflow_name(m): v["mean"] for m, v in agg["metrics"].items() if v["mean"] == v["mean"]}
-        metrics.update({"latency_p50_ms": agg["latency_ms"]["p50"], "latency_p95_ms": agg["latency_ms"]["p95"],
-                        "n_chunks": agg["index"]["n_chunks"], "embed_seconds": agg["index"]["timings_s"]["embed"]})
-        mlflow.log_metrics(metrics)
-        mlflow.log_artifact(str(exp_dir / "config.yaml"))
-        mlflow.log_artifacts(str(out), artifact_path=f"results/{split}")
-
 
 def write_leaderboard() -> None:
     lines = ["# Leaderboard — retrieval experiments", "",
@@ -158,7 +122,7 @@ def write_leaderboard() -> None:
             if notes.exists():
                 hit = re.search(r"^\*\*Decision:\*\*\s*(.+)$", notes.read_text(encoding="utf-8"), re.M)
                 decision = hit.group(1).strip() if hit else ""
-            cell = lambda k: f"{m['metrics'][k]['mean']:.3f}"  # noqa: E731
+            cell = lambda k, m=m: f"{m['metrics'][k]['mean']:.3f}"  # noqa: E731
             vs = m.get("vs_parent")
             delta = (f"{vs['mrr_diff']:+.3f} [{vs['mrr_diff_ci95'][0]:+.2f}, {vs['mrr_diff_ci95'][1]:+.2f}] "
                      f"(+{len(vs['fixed'])}/-{len(vs['broken'])})") if vs else "—"
@@ -180,13 +144,15 @@ def main() -> None:
     args = ap.parse_args()
     exp_dir = Path(args.experiment)
     agg = run(exp_dir if exp_dir.is_absolute() else ROOT / exp_dir, args.split)
-    print(f"\n== {agg['experiment']} {agg['name']} [{args.split}] n={agg['n_cases']} chunks={agg['index']['n_chunks']}")
+    print(f"\n== {agg['experiment']} {agg['name']} [{args.split}] n={agg['n_cases']} "
+          f"chunks={agg['index']['n_chunks']}")
     for k in ["hit@1"] + HEADLINE + ["precision@k", "candidate_recall"]:
         v = agg["metrics"][k]
         print(f"  {k:<20} {v['mean']:.3f}  [{v['ci95'][0]:.3f}, {v['ci95'][1]:.3f}]")
     print(f"  latency p50/p95     {agg['latency_ms']['p50']:.0f} / {agg['latency_ms']['p95']:.0f} ms")
     for s, v in agg["by_stratum"].items():
-        print(f"    {s:<14} n={v['n']:<3} hit@k={v['hit@k']:.2f} mrr={v['mrr@k']:.2f} evrec={v['evidence_recall@k']:.2f}")
+        print(f"    {s:<14} n={v['n']:<3} hit@k={v['hit@k']:.2f} mrr={v['mrr@k']:.2f} "
+              f"evrec={v['evidence_recall@k']:.2f}")
     if "vs_parent" in agg:
         vp = agg["vs_parent"]
         print(f"  vs {vp['parent']}: ΔMRR {vp['mrr_diff']:+.3f} CI{[round(x, 3) for x in vp['mrr_diff_ci95']]} "

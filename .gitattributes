@@ -1,0 +1,6 @@
+# Same line endings in every worktree, so merges between parallel branches carry no CRLF/LF noise.
+* text=auto eol=lf
+*.pdf binary
+*.npy binary
+*.sqlite binary
+*.db binary

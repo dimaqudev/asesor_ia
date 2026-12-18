@@ -14,7 +14,7 @@ import httpx
 import yaml
 
 from common.hashing import sha256_bytes
-from common.paths import CONFIG, RAW, ROOT
+from common.paths import CONFIG, CORPUS_OVERRIDE, RAW, ROOT
 
 DEFAULT_UA = "AsesorIA-research-bot admin@example.com"  # override with SEC_USER_AGENT
 
@@ -72,6 +72,9 @@ def resolve_sec(client: httpx.Client, filing: dict) -> list[dict]:
 
 
 def main() -> None:
+    if CORPUS_OVERRIDE:
+        raise SystemExit("ingestion.download writes the shared corpus: run it from the main checkout "
+                         "without ASESORIA_CORPUS_DIR (see common/paths.py)")
     cfg = yaml.safe_load((CONFIG / "corpus.yaml").read_text(encoding="utf-8"))
     RAW.mkdir(parents=True, exist_ok=True)
     ua = os.environ.get(cfg["sec"]["user_agent_env"], DEFAULT_UA)

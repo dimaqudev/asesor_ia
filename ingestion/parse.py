@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from pypdf import PdfReader
 
-from common.paths import PARSED, RAW, ROOT
+from common.paths import PARSED, RAW, raw_file
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
@@ -190,7 +190,7 @@ def parse_pdf(path, meta) -> ParsedDoc:
     text_parts, lines, pages, pos = [], [], [], 0
     marks = set(page_marks)
     page_start = 0
-    for i, (txt, flags) in enumerate(raw_lines):
+    for i, (txt, _flags) in enumerate(raw_lines):
         if i in marks and i:
             pages.append((page_start, pos))
             page_start = pos
@@ -239,7 +239,7 @@ def quality(doc: ParsedDoc) -> dict:
         "sections_l1": sum(s.level == 1 for s in doc.sections),
         "sections_l2": sum(s.level == 2 for s in doc.sections),
         "alnum_ratio": round(alnum / max(len(t), 1), 3),
-        "table_line_ratio": round(sum(l.in_table for l in doc.lines) / max(len(doc.lines), 1), 3),
+        "table_line_ratio": round(sum(ln.in_table for ln in doc.lines) / max(len(doc.lines), 1), 3),
     }
     issues = []
     if q["chars"] < 1500:
@@ -253,7 +253,7 @@ def quality(doc: ParsedDoc) -> dict:
 
 
 def parse_document(meta: dict) -> ParsedDoc:
-    path = ROOT / meta["raw_path"]
+    path = raw_file(meta["raw_path"])
     if path.suffix == ".pdf":
         doc = parse_pdf(path, meta)
     elif path.suffix == ".md":
@@ -268,7 +268,7 @@ def parse_document(meta: dict) -> ParsedDoc:
 
 def load_parsed(doc_id: str) -> ParsedDoc:
     d = json.loads((PARSED / f"{doc_id}.json").read_text(encoding="utf-8"))
-    d["lines"] = [Line(*l) for l in d["lines"]]
+    d["lines"] = [Line(*ln) for ln in d["lines"]]
     d["sections"] = [Section(**s) for s in d["sections"]]
     d["pages"] = [tuple(p) for p in d["pages"]] if d["pages"] else None
     return ParsedDoc(**d)
@@ -286,7 +286,7 @@ def main() -> None:
     for meta in manifest["documents"]:
         doc = parse_document(meta)
         payload = asdict(doc)
-        payload["lines"] = [[l.start, l.end, l.bold, l.in_table, l.heading_level] for l in doc.lines]
+        payload["lines"] = [[ln.start, ln.end, ln.bold, ln.in_table, ln.heading_level] for ln in doc.lines]
         (PARSED / f"{doc.doc_id}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         q = doc.quality
         flag = "  !! " + ",".join(q["issues"]) if q["issues"] else ""

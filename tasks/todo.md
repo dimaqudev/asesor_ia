@@ -58,17 +58,17 @@ Definition of Done (todas las tareas):
 ### T4: `ops-store`: esquema + máquina de estados ★ (M)
 **Descripción:** `knowledge/schema_ops.sql`, `OpsStore` (WAL, reloj inyectable) y `OrdersRepo` con `create_ticket`, `transition` y `valid_ticket` ([SPEC-ops-store](../docs/specs/SPEC-ops-store.md)).
 **Criterios de aceptación:**
-- [ ] Tabla exhaustiva de transiciones: las válidas pasan y las inválidas lanzan `InvalidTransition`.
-- [ ] Con el reloj falso, el ticket es válido a los 4:59 y no a los 5:01. `valid_ticket` rechaza otra sesión, otro símbolo y otra cantidad.
+- [x] Tabla exhaustiva de transiciones: las válidas pasan y las inválidas lanzan `InvalidTransition`.
+- [x] Con el reloj falso, el ticket es válido a los 4:59 y no a los 5:01. `valid_ticket` rechaza otra sesión, otro símbolo y otra cantidad.
 **Verificación:** `uv run pytest tests/unit/test_ops_orders.py -q`
 **Dependencias:** T1 · **Archivos:** `knowledge/__init__.py`, `knowledge/schema_ops.sql`, `knowledge/ops.py`, `tests/unit/test_ops_orders.py`
 
 ### T5: `ops-store`: repos restantes + clientes simulados + CLI ★ (M)
 **Descripción:** Repos `clients` (perfil vigente, posiciones, efectivo), `snapshots`, `news` (`untrusted`), `tool_calls` (truncado a 8 KB y redacción) y `sessions`. `data/clients/clients.yaml` con C001 a C006. `python -m knowledge.ops init [--seed] [--reset]`.
 **Criterios de aceptación:**
-- [ ] `init --seed` dos veces no duplica datos, e `init` sin `--reset` no borra órdenes.
-- [ ] `tool_calls` redacta `*_KEY`, `*_SECRET` y `Authorization`, y trunca con la marca `truncated`.
-- [ ] C002: cartera ≈ USD 60,000 según el spec.
+- [x] `init --seed` dos veces no duplica datos, e `init` sin `--reset` no borra órdenes.
+- [x] `tool_calls` redacta `*_KEY`, `*_SECRET` y `Authorization`, y trunca con la marca `truncated`.
+- [x] C002: cartera ≈ USD 60,000 según el spec.
 **Verificación:** `uv run pytest tests/unit/test_ops_repos.py -q` · `uv run python -m knowledge.ops init --seed`
 **Dependencias:** T4 · **Archivos:** `knowledge/ops.py`, `data/clients/clients.yaml`, `tests/unit/test_ops_repos.py`
 

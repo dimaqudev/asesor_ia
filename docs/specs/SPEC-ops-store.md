@@ -78,8 +78,17 @@ Cualquier transición fuera de este grafo lanza `InvalidTransition`. `valid_tick
 - **Nunca:** guardar claves; borrar `tool_calls` (es auditoría).
 
 ## Success criteria
-- [ ] `uv run python -m knowledge.ops init --seed` crea `data/ops.db` con 6 clientes.
-- [ ] Unit tests en verde, con ≥ 90% de cobertura en `knowledge/ops.py`.
+- [x] `uv run python -m knowledge.ops init --seed` crea `data/ops.db` con 6 clientes.
+- [x] Unit tests en verde, con ≥ 90% de cobertura en `knowledge/ops.py`.
+
+## Implementado (T4/T5): desviaciones respecto al esquema §4.2
+- Tablas y columnas añadidas: `meta(schema_version)`, `orders.actor/error/updated_at`, auditoría `order_events` (cada transición: de, a, quién, cuándo), `news.untrusted CHECK (=1)`, `tool_calls.truncated`, `CHECK` de estados e índices.
+- Guardas de expiración: aprobar después de 5:00 → `InvalidTransition`; marcar `expired` antes de tiempo → `InvalidTransition`. Justo a 5:00 sigue vigente (expira cuando now > expires_at).
+- La redacción también cubre los args, cabeceras con guion (`X-Api-Key`) y JSON serializado dentro de strings. Solo el resultado se trunca (8 KB).
+- `--reset` copia `ops.db` a `ops.db-backup-<UTC>` antes de recrearla: así no se borra `tool_calls`.
+- El seed inserta los clientes que faltan y nunca sobrescribe uno existente.
+- C002 suma USD 60,001.25 a propósito, para que 5 MSFT a USD 1,200 queden justo bajo el límite de emisor del 10%.
 
 ## Open questions
-- Ninguna.
+- `tool_calls.error` se guarda tal cual, sin redactar. ¿Hace falta limpiar también el texto libre de los errores?
+- Las fechas de los cuestionarios son fijas: `policy-engine` debe recibir una fecha de referencia inyectable, o los perfiles vencerán hacia 2027-06.

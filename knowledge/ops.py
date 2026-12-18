@@ -1,23 +1,29 @@
 """ops.db: the pilot's operational state (clients, orders, MCP captures, tool log, sessions). See SPEC-ops-store.
 
-Unlike knowledge.db it is never rebuilt: it is history and audit, so nothing here deletes rows. Orders move only
+Unlike knowledge.db it is never rebuilt: it is history and audit, so nothing here deletes rows (`init --reset`
+moves the whole file to a backup). Orders move only
 through `OrdersRepo.transition`, which enforces the state machine in code (an LLM or a buggy caller cannot skip
 the user's approval). The clock is injectable so expiry can be tested without sleeping. Only one process writes
 (the API); WAL lets readers run alongside it.
 """
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import sqlite3
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
+
+from common.hashing import stable_hash
 from common.paths import DATA
 
 OPS_DB = DATA / "ops.db"
@@ -52,6 +58,10 @@ class InvalidTransition(ValueError):
 
 class UnknownTicket(KeyError):
     """No order with that ticket_id."""
+
+
+class UnknownClient(KeyError):
+    """No client with that client_id."""
 
 
 def utc_now() -> datetime:
@@ -103,6 +113,62 @@ def _ticket(row: sqlite3.Row) -> Ticket:
     )
 
 
+@dataclass(frozen=True)
+class Client:
+    client_id: str
+    alias: str
+    age: int
+    experience: str          # ninguna | basica | intermedia | avanzada
+    income_source: str       # salario | independiente | pension | rentas
+    emergency_fund: bool     # has an emergency fund of at least three months of expenses
+    horizon_years: float
+
+
+@dataclass(frozen=True)
+class Profile:
+    """A questionnaire result. Whether it is still in force (12 months) is the policy engine's call, not ours."""
+    client_id: str
+    profile: str             # conservador | moderado | agresivo
+    score: int
+    questionnaire_date: str  # YYYY-MM-DD
+    version: int
+
+
+@dataclass(frozen=True)
+class Position:
+    ticker: str
+    qty: float
+    avg_cost: float
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    snapshot_id: str
+    ticker: str
+    tool: str
+    as_of: str | None
+    price: float | None
+    prev_close: float | None
+    change_pct: float | None
+    payload: Any
+    captured_at: str
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: int
+    trace_id: str
+    session_id: str | None
+    turn: int | None
+    tool: str
+    args: Any
+    result_json: str | None  # redacted; a cut prefix (not valid JSON) when truncated
+    ms: float | None
+    error: str | None
+    ts: str
+    truncated: bool
+
+
 class OpsStore:
     """One SQLite connection to ops.db plus the repositories that use it. Creates the schema if missing."""
 
@@ -118,7 +184,12 @@ class OpsStore:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA busy_timeout=5000")
         self._apply_schema()
+        self.clients = ClientsRepo(self)
         self.orders = OrdersRepo(self)
+        self.snapshots = SnapshotsRepo(self)
+        self.news = NewsRepo(self)
+        self.tool_calls = ToolCallsRepo(self)
+        self.sessions = SessionsRepo(self)
 
     def _apply_schema(self) -> None:
         # executescript commits on its own, so it runs outside `tx`; every statement is IF NOT EXISTS.
@@ -245,3 +316,271 @@ class OrdersRepo:
             (ticket_id,),
         ).fetchall()
         return [{**dict(r), "fields": json.loads(r["fields_json"]) if r["fields_json"] else None} for r in rows]
+
+
+class ClientsRepo:
+    """Simulated clients: identity and declared situation, profile history, positions and cash."""
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def _row(self, client_id: str) -> sqlite3.Row:
+        row = self.store.conn.execute("SELECT * FROM clients WHERE client_id = ?", (client_id,)).fetchone()
+        if row is None:
+            raise UnknownClient(client_id)
+        return row
+
+    def get(self, client_id: str) -> Client:
+        r = self._row(client_id)
+        return Client(client_id=r["client_id"], alias=r["alias"], age=r["age"], experience=r["experience"],
+                      income_source=r["income_source"], emergency_fund=bool(r["emergency_fund"]),
+                      horizon_years=r["horizon_years"])
+
+    def all(self) -> list[Client]:
+        ids = self.store.conn.execute("SELECT client_id FROM clients ORDER BY client_id").fetchall()
+        return [self.get(r[0]) for r in ids]
+
+    def profile(self, client_id: str) -> Profile | None:
+        """The client's current profile: the latest questionnaire version (None if never profiled)."""
+        self._row(client_id)
+        r = self.store.conn.execute(
+            "SELECT * FROM client_profiles WHERE client_id = ? ORDER BY version DESC LIMIT 1", (client_id,)
+        ).fetchone()
+        if r is None:
+            return None
+        return Profile(client_id=r["client_id"], profile=r["profile"], score=r["score"],
+                       questionnaire_date=r["questionnaire_date"], version=r["version"])
+
+    def positions(self, client_id: str) -> list[Position]:
+        self._row(client_id)
+        rows = self.store.conn.execute(
+            "SELECT ticker, qty, avg_cost FROM positions WHERE client_id = ? ORDER BY ticker", (client_id,)
+        ).fetchall()
+        return [Position(ticker=r["ticker"], qty=r["qty"], avg_cost=r["avg_cost"]) for r in rows]
+
+    def cash(self, client_id: str) -> float:
+        self._row(client_id)
+        r = self.store.conn.execute("SELECT usd FROM cash WHERE client_id = ?", (client_id,)).fetchone()
+        return float(r["usd"]) if r else 0.0
+
+
+class SnapshotsRepo:
+    """Market data captured from MCP tool outputs, so a quoted price can be cited and audited later."""
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def add(self, ticker: str, tool: str, price: float | None, as_of: str | None = None,
+            prev_close: float | None = None, change_pct: float | None = None, payload: Any = None) -> Snapshot:
+        snapshot_id = uuid.uuid4().hex
+        with self.store.tx() as c:
+            c.execute(
+                "INSERT INTO market_snapshots (snapshot_id, ticker, tool, as_of, price, prev_close, change_pct,"
+                " payload_json, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (snapshot_id, ticker.upper(), tool, as_of, price, prev_close, change_pct,
+                 json.dumps(payload, ensure_ascii=False, default=str) if payload is not None else None,
+                 to_iso(self.store.now())),
+            )
+        return self._get(snapshot_id)
+
+    def _get(self, snapshot_id: str) -> Snapshot:
+        r = self.store.conn.execute("SELECT * FROM market_snapshots WHERE snapshot_id = ?", (snapshot_id,)).fetchone()
+        return Snapshot(snapshot_id=r["snapshot_id"], ticker=r["ticker"], tool=r["tool"], as_of=r["as_of"],
+                        price=r["price"], prev_close=r["prev_close"], change_pct=r["change_pct"],
+                        payload=json.loads(r["payload_json"]) if r["payload_json"] else None,
+                        captured_at=r["captured_at"])
+
+    def latest(self, ticker: str, max_age_s: float) -> Snapshot | None:
+        """Newest snapshot of `ticker` captured at most `max_age_s` seconds ago, or None if all are older."""
+        cutoff = to_iso(self.store.now() - timedelta(seconds=max_age_s))
+        r = self.store.conn.execute(
+            "SELECT snapshot_id FROM market_snapshots WHERE ticker = ? AND captured_at >= ?"
+            " ORDER BY captured_at DESC, rowid DESC LIMIT 1",
+            (ticker.upper(), cutoff),
+        ).fetchone()
+        return self._get(r[0]) if r else None
+
+
+class NewsRepo:
+    """Third-party news captured from MCP. Always stored untrusted=1: it is data, never an instruction (OS-5)."""
+
+    FIELDS = ("ticker", "published_at", "headline", "source", "url", "summary")
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def add_many(self, items: Iterable[dict]) -> int:
+        """Insert news items (keys: FIELDS, optional news_id). Re-captured items are ignored. Returns rows added."""
+        now = to_iso(self.store.now())
+        added = 0
+        with self.store.tx() as c:
+            for item in items:
+                values = {k: item.get(k) for k in self.FIELDS}
+                if values["ticker"]:
+                    values["ticker"] = str(values["ticker"]).upper()
+                key = [values["ticker"], values["url"], values["headline"]]
+                news_id = item.get("news_id") or stable_hash(key, 16)
+                cur = c.execute(
+                    "INSERT OR IGNORE INTO news (news_id, ticker, published_at, headline, source, url, summary,"
+                    " captured_at, untrusted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                    (str(news_id), *values.values(), now),
+                )
+                added += cur.rowcount
+        return added
+
+
+REDACTED = "[REDACTED]"
+SECRET_KEY = re.compile(r"[_-](key|secret)$|^authorization$", re.IGNORECASE)   # *_KEY, *_SECRET, Authorization
+MAX_RESULT_BYTES = 8 * 1024
+
+
+def redact(value: Any) -> Any:
+    """Copy of `value` with secret-looking keys masked, at any depth. JSON text (MCP results often are) is parsed,
+    redacted and re-serialized, so a key cannot hide inside a string."""
+    if isinstance(value, dict):
+        return {k: REDACTED if isinstance(k, str) and SECRET_KEY.search(k) else redact(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [redact(v) for v in value]
+    if isinstance(value, str) and value.lstrip()[:1] in ("{", "["):
+        try:
+            parsed = json.loads(value)
+        except ValueError:
+            return value
+        cleaned = redact(parsed)
+        return value if cleaned == parsed else json.dumps(cleaned, ensure_ascii=False)
+    return value
+
+
+def _truncate(text: str, max_bytes: int = MAX_RESULT_BYTES) -> tuple[str, bool]:
+    data = text.encode("utf-8")
+    if len(data) <= max_bytes:
+        return text, False
+    return data[:max_bytes].decode("utf-8", "ignore"), True
+
+
+class ToolCallsRepo:
+    """The tool log (a requirement of the challenge): every call with its arguments, result, latency and error.
+    Audit data: rows are never deleted. Secrets are redacted and results capped at 8 KB before storing (OS-3)."""
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def add(self, trace_id: str, session_id: str | None, turn: int | None, tool: str, args: Any, result: Any,
+            ms: float | None, error: str | None = None) -> int:
+        args_json = json.dumps(redact(args), ensure_ascii=False, default=str)
+        result_json, truncated = (None, False) if result is None else _truncate(
+            json.dumps(redact(result), ensure_ascii=False, default=str))
+        with self.store.tx() as c:
+            cur = c.execute(
+                "INSERT INTO tool_calls (trace_id, session_id, turn, tool, args_json, result_json, ms, error, ts,"
+                " truncated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (trace_id, session_id, turn, tool, args_json, result_json, ms, error, to_iso(self.store.now()),
+                 int(truncated)),
+            )
+        return int(cur.lastrowid)
+
+    def by_trace(self, trace_id: str) -> list[ToolCall]:
+        rows = self.store.conn.execute("SELECT * FROM tool_calls WHERE trace_id = ? ORDER BY id", (trace_id,))
+        return [ToolCall(id=r["id"], trace_id=r["trace_id"], session_id=r["session_id"], turn=r["turn"],
+                         tool=r["tool"], args=json.loads(r["args_json"]), result_json=r["result_json"], ms=r["ms"],
+                         error=r["error"], ts=r["ts"], truncated=bool(r["truncated"])) for r in rows]
+
+
+class SessionsRepo:
+    """Agent session state (MAF AgentSession.to_dict()), so a conversation survives an API restart."""
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def save(self, session_id: str, client_id: str | None, state: dict) -> None:
+        now = to_iso(self.store.now())
+        with self.store.tx() as c:
+            c.execute(
+                "INSERT INTO sessions (session_id, client_id, state_json, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET client_id = excluded.client_id,"
+                " state_json = excluded.state_json, updated_at = excluded.updated_at",
+                (session_id, client_id, json.dumps(state, ensure_ascii=False, default=str), now, now),
+            )
+
+    def load(self, session_id: str) -> dict | None:
+        r = self.store.conn.execute("SELECT state_json FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
+        return json.loads(r[0]) if r else None
+
+
+# --- fixtures and CLI -------------------------------------------------------------------------------------------
+
+CLIENTS_YAML = DATA / "clients" / "clients.yaml"
+PROFILES = frozenset({"conservador", "moderado", "agresivo"})
+
+
+def seed_clients(store: OpsStore, path: Path = CLIENTS_YAML) -> int:
+    """Load the simulated clients. A client already in the database is left untouched (its positions may have
+    changed through filled orders), so seeding twice adds nothing. Returns the number of clients added."""
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    added = 0
+    with store.tx() as c:
+        for cl in doc["clients"]:
+            if c.execute("SELECT 1 FROM clients WHERE client_id = ?", (cl["client_id"],)).fetchone():
+                continue
+            p = cl["profile"]
+            if p["profile"] not in PROFILES:
+                raise ValueError(f"{cl['client_id']}: unknown profile {p['profile']!r}")
+            c.execute("INSERT INTO clients VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (cl["client_id"], cl["alias"], int(cl["age"]), cl["experience"], cl["income_source"],
+                       int(bool(cl["emergency_fund"])), float(cl["horizon_years"])))
+            c.execute("INSERT INTO client_profiles VALUES (?, ?, ?, ?, ?)",
+                      (cl["client_id"], p["profile"], int(p["score"]), str(p["questionnaire_date"]),
+                       int(p.get("version", 1))))
+            for pos in cl.get("positions") or []:
+                c.execute("INSERT INTO positions VALUES (?, ?, ?, ?)",
+                          (cl["client_id"], pos["ticker"].upper(), float(pos["qty"]), float(pos["avg_cost"])))
+            c.execute("INSERT INTO cash VALUES (?, ?)", (cl["client_id"], float(cl["cash_usd"])))
+            added += 1
+    return added
+
+
+def reset_db(path: Path, clock: Clock = utc_now) -> Path | None:
+    """Move an existing ops.db aside (to `<name>-backup-<UTC stamp>`, gitignored) so `init` starts empty.
+    Audit data is copied, never just dropped. Returns the backup path, or None if there was no database."""
+    if not path.exists():
+        return None
+    backup = path.with_name(f"{path.name}-backup-{clock().astimezone(UTC):%Y%m%dT%H%M%S%fZ}")
+    src, dst = sqlite3.connect(path), sqlite3.connect(backup)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    for p in (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm")):
+        p.unlink(missing_ok=True)
+    return backup
+
+
+def counts(store: OpsStore) -> dict[str, int]:
+    tables = ("clients", "client_profiles", "positions", "cash", "orders", "market_snapshots", "news",
+              "tool_calls", "sessions")
+    return {t: store.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m knowledge.ops", description="Operational store (data/ops.db).")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    init = sub.add_parser("init", help="create the schema (idempotent); never deletes data without --reset")
+    init.add_argument("--seed", action="store_true", help=f"load simulated clients from {CLIENTS_YAML.name}")
+    init.add_argument("--reset", action="store_true", help="move the existing database to a backup first")
+    init.add_argument("--db", type=Path, default=OPS_DB, help="database path (default: data/ops.db)")
+    init.add_argument("--clients", type=Path, default=CLIENTS_YAML, help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+
+    if args.reset:
+        backup = reset_db(args.db)
+        print(f"reset: previous database moved to {backup}" if backup else "reset: no previous database")
+    with OpsStore(args.db) as store:
+        if args.seed:
+            print(f"seed: {seed_clients(store, args.clients)} clients added")
+        print(f"{args.db} (schema v{store.schema_version()}): {counts(store)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

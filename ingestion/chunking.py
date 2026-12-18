@@ -1,7 +1,12 @@
 """Stage 3 of ingestion: parsed documents -> chunks. Every strategy is selectable from the experiment config.
 
-Chunks always keep (start, end) offsets into the parsed text, so evaluation is chunking-independent.
-The contextual header is prepended only to the text that gets embedded / indexed, never to the offsets.
+Chunks always keep (start, end) offsets into the parsed text, so evaluation is chunking-independent, and the
+offsets are exact: parsed.text[start:end] == chunk.text (CHUNK_VERSION 2; v1 offsets still covered the whitespace
+that was stripped from the text). The contextual header is prepended only to the text that gets embedded /
+indexed, never to the offsets. Each chunk carries the `section_id` / `section_kind` of the deepest classified
+section (ingestion.sections) containing its start, where heading lines at the start of the chunk are skipped: a
+heading-only section (e.g. the risk category "Macroeconomic Risks") glued to the next section would otherwise
+label the chunk with the category instead of the risk factor it actually contains.
 
 Strategies
   fixed    : sliding window of N chars, ignores structure (naive baseline, may cut mid-word / mid-sentence)
@@ -14,7 +19,9 @@ import re
 from dataclasses import dataclass, field
 
 from ingestion.parse import ParsedDoc
+from ingestion.sections import SectionInfo, classify
 
+CHUNK_VERSION = 2  # part of the index hash: bump whenever chunk text, offsets or metadata change meaning
 META_KEYS = ("ticker", "company", "doc_type", "period_end", "filing_date", "language", "source", "title", "url")
 
 
@@ -106,6 +113,34 @@ def section_path(doc: ParsedDoc, pos: int) -> list[str]:
     return [path[k] for k in sorted(path)]
 
 
+def section_at(sections: list[SectionInfo], pos: int) -> SectionInfo | None:
+    """Deepest classified section containing `pos` (sections are in document order, children after parents)."""
+    best = None
+    for s in sections:
+        if s.start > pos:
+            break
+        if pos < s.end and (best is None or len(s.path) >= len(best.path)):
+            best = s
+    return best
+
+
+def heading_spans(doc: ParsedDoc) -> list[tuple[int, int]]:
+    """(start, end) of the line each section starts with, i.e. its heading, in document order."""
+    line_end = {ln.start: ln.end for ln in doc.lines}
+    return sorted((sec.start, line_end.get(sec.start, sec.start)) for sec in doc.sections)
+
+
+def body_start(headings: list[tuple[int, int]], s: int, e: int) -> int:
+    """First position in [s, e) that is not on a section heading line (s if the chunk is only headings)."""
+    pos = s
+    for hs, he in headings:
+        if hs > pos:
+            break
+        if hs <= pos <= he:
+            pos = he + 1   # the next line starts after the "\n" that ends the heading
+    return pos if pos < e else s
+
+
 def page_of(doc: ParsedDoc, pos: int) -> int | None:
     if not doc.pages:
         return None
@@ -140,16 +175,24 @@ def chunk_document(doc: ParsedDoc, cfg: dict) -> list[Chunk]:
     use_header = bool(cfg.get("contextual_header", False))
     sha16 = doc.meta["sha256"][:16]
     meta = {k: doc.meta[k] for k in META_KEYS if k in doc.meta}
+    sections, headings = classify(doc), heading_spans(doc)
     chunks = []
     for i, (s, e) in enumerate(spans):
-        body = doc.text[s:e].strip()
+        raw = doc.text[s:e]
+        body = raw.strip()
         if len(re.sub(r"\W", "", body)) < 20:
             continue  # page debris / separators
-        path = section_path(doc, s)
+        s += len(raw) - len(raw.lstrip())  # offsets follow the stripped text exactly
+        e = s + len(body)
+        anchor = body_start(headings, s, e)
+        path = section_path(doc, anchor)
         header = make_header(doc, path)
+        sec = section_at(sections, anchor)
         chunks.append(Chunk(
             chunk_id=f"{sha16}#c{i:05d}", doc_id=doc.doc_id, start=s, end=e, text=body, header=header,
             embed_text=f"{header}\n{body}" if use_header else body,
-            section_path=path, page=page_of(doc, s), meta=meta,
+            section_path=path, page=page_of(doc, s),
+            meta={**meta, "section_id": sec.section_id if sec else None,
+                  "section_kind": sec.kind if sec else "other"},
         ))
     return chunks

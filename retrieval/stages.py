@@ -29,7 +29,7 @@ class DenseStage:
             flt = models.Filter(must=[
                 models.FieldCondition(key=k, match=models.MatchAny(any=v) if isinstance(v, list)
                                       else models.MatchValue(value=v)) for k, v in qfilter.items()])
-        res = self.index.qdrant.query_points(self.index.index_id, query=vec.tolist(), limit=n,
+        res = self.index.qdrant.query_points(self.index.collection, query=vec.tolist(), limit=n,
                                              query_filter=flt, with_payload=["idx"])
         return [(p.payload["idx"], float(p.score)) for p in res.points]
 

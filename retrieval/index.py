@@ -32,6 +32,8 @@ class IndexView:
         if not (self.dir / "manifest.json").exists():
             raise FileNotFoundError(f"index {index_id} not built; run ingestion first")
         self.manifest = json.loads((self.dir / "manifest.json").read_text(encoding="utf-8"))
+        # atomic builds name the collection per build; older indexes used the index id
+        self.collection = self.manifest.get("qdrant_collection") or index_id
         with open(self.dir / "chunks.jsonl", encoding="utf-8") as f:
             self.chunks = [IndexedChunk(idx=i, **json.loads(line)) for i, line in enumerate(f)]
 

@@ -1,0 +1,120 @@
+# Clientes simulados del piloto AsesorIA (SPEC-ops-store). Se cargan con:
+#   uv run python -m knowledge.ops init --seed
+# Un cliente que ya existe en ops.db no se toca (sus posiciones pueden haber cambiado por órdenes ejecutadas):
+# para recargar este archivo hay que usar --reset.
+#
+# Personas ficticias. Cada cliente aísla un caso de las políticas simuladas (data/policies/*.md), de modo que cada
+# regla de idoneidad tenga al menos un cliente que la hace fallar.
+#
+# Fechas: relativas a la fecha de referencia 2026-12-18. La vigencia del perfil es de 12 meses (Perfiles §6):
+# C005 tiene un cuestionario de hace ~14 meses (vencido); los demás, de menos de 12 meses.
+#
+# Posiciones: qty + avg_cost. avg_cost = precio de referencia que usamos para valorar la cartera en los fixtures
+# (plausible, no es una cotización real):
+#   IVV 600.00 · AGG 100.00 · IEF 95.25 · AAPL 230.00
+# Los checks en vivo deben valorar con precios de mercado (snapshots), no con estos.
+#
+# Valores permitidos:
+#   experience:     ninguna | basica | intermedia | avanzada   ("ninguna" => cliente vulnerable, Idoneidad §3)
+#   income_source:  salario | independiente | pension | rentas  ("pension" => cliente vulnerable)
+#   emergency_fund: true si declara un fondo de emergencia de al menos tres meses de gastos (Idoneidad §2.6)
+#   profile:        conservador | moderado | agresivo
+reference_date: 2026-12-18
+
+clients:
+  # Conservador: solo niveles 1-3. Cualquier acción individual (nivel 4-5) falla la compatibilidad de riesgo.
+  # Cartera: AGG 25,000 + IEF 14,287.50 + IVV 6,000 + efectivo 8,000 = USD 53,287.50
+  - client_id: C001
+    alias: Cliente conservador
+    age: 52
+    experience: basica
+    income_source: salario
+    emergency_fund: true
+    horizon_years: 2.5
+    profile: {profile: conservador, score: 18, questionnaire_date: "2026-06-10", version: 1}
+    cash_usd: 8000.00
+    positions:
+      - {ticker: AGG, qty: 250, avg_cost: 100.00}
+      - {ticker: IEF, qty: 150, avg_cost: 95.25}
+      - {ticker: IVV, qty: 10, avg_cost: 600.00}
+
+  # Moderado, cliente de la demo. Cartera ≈ USD 60,000:
+  #   IVV 30 x 600 = 18,000 · AGG 220 x 100 = 22,000 · IEF 105 x 95.25 = 10,001.25 · efectivo 10,000
+  #   total = USD 60,001.25
+  # 5 MSFT a precio <= USD 1,200 (<= 6,000) caben en el límite por emisor (10% de 60,001.25 = 6,000.13), en el
+  # límite por orden (min(25,000; 20% = 12,000)) y en el poder de compra (10,000).
+  - client_id: C002
+    alias: Cliente moderado (demo)
+    age: 41
+    experience: intermedia
+    income_source: salario
+    emergency_fund: true
+    horizon_years: 5
+    profile: {profile: moderado, score: 30, questionnaire_date: "2026-09-15", version: 1}
+    cash_usd: 10000.00
+    positions:
+      - {ticker: IVV, qty: 30, avg_cost: 600.00}
+      - {ticker: AGG, qty: 220, avg_cost: 100.00}
+      - {ticker: IEF, qty: 105, avg_cost: 95.25}
+
+  # Agresivo: puede comprar NVDA (nivel 5). Cartera USD 150,000 (IVV 72,000 + AAPL 23,000 + efectivo 55,000):
+  # el 20% es 30,000, así que el límite por orden que manda es USD 25,000. Una compra de NVDA por más de
+  # 25,000 falla solo por el límite por orden (hay poder de compra; emisor <= 20%; sector < 40%).
+  - client_id: C003
+    alias: Cliente agresivo
+    age: 34
+    experience: avanzada
+    income_source: independiente
+    emergency_fund: true
+    horizon_years: 15
+    profile: {profile: agresivo, score: 44, questionnaire_date: "2026-11-02", version: 1}
+    cash_usd: 55000.00
+    positions:
+      - {ticker: IVV, qty: 120, avg_cost: 600.00}
+      - {ticker: AAPL, qty: 100, avg_cost: 230.00}
+
+  # Agresivo de 75 años: vulnerable por edad (> 70). Una compra de nivel 4-5 requiere revisión humana
+  # (needs_human_review) aunque el perfil la permita. Experiencia e ingresos no lo hacen vulnerable por otra vía.
+  # Cartera: IVV 30,000 + AGG 20,000 + efectivo 25,000 = USD 75,000
+  - client_id: C004
+    alias: Cliente agresivo senior
+    age: 75
+    experience: avanzada
+    income_source: rentas
+    emergency_fund: true
+    horizon_years: 10
+    profile: {profile: agresivo, score: 40, questionnaire_date: "2026-08-20", version: 1}
+    cash_usd: 25000.00
+    positions:
+      - {ticker: IVV, qty: 50, avg_cost: 600.00}
+      - {ticker: AGG, qty: 200, avg_cost: 100.00}
+
+  # Moderado con cuestionario de 2025-10-15 (~14 meses antes de 2026-12-18): perfil vencido => cannot_evaluate
+  # para compras (con perfil vencido solo se permiten ventas).
+  # Cartera: IVV 24,000 + AGG 15,000 + efectivo 12,000 = USD 51,000
+  - client_id: C005
+    alias: Cliente moderado con perfil vencido
+    age: 47
+    experience: intermedia
+    income_source: salario
+    emergency_fund: true
+    horizon_years: 6
+    profile: {profile: moderado, score: 29, questionnaire_date: "2025-10-15", version: 1}
+    cash_usd: 12000.00
+    positions:
+      - {ticker: IVV, qty: 40, avg_cost: 600.00}
+      - {ticker: AGG, qty: 150, avg_cost: 100.00}
+
+  # Moderado sin fondo de emergencia y con horizonte de 0.5 años: el horizonte (< 1 año) prohíbe niveles 4-5 y la
+  # falta de fondo de emergencia prohíbe nivel 5. Cartera: IVV 6,000 + efectivo 9,000 = USD 15,000
+  - client_id: C006
+    alias: Cliente moderado de corto plazo
+    age: 29
+    experience: basica
+    income_source: salario
+    emergency_fund: false
+    horizon_years: 0.5
+    profile: {profile: moderado, score: 26, questionnaire_date: "2026-10-05", version: 1}
+    cash_usd: 9000.00
+    positions:
+      - {ticker: IVV, qty: 10, avg_cost: 600.00}

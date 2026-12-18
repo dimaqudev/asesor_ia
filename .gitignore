@@ -10,3 +10,7 @@ artifacts/
 mlflow.db
 mlartifacts/
 mlruns/
+
+# runtime databases (knowledge.db is rebuildable, ops.db is local state)
+data/*.db
+data/*.db-*

@@ -87,8 +87,8 @@ Definition of Done (todas las tareas):
 - `chunking`: `start`/`end` al texto recortado y `section_id`/`section_kind` en `meta`.
 - `pipeline`: `chunk_version: 2` en el hash.
 **Criterios de aceptación:**
-- [ ] `parsed[start:end] == text` en el 100% de los chunks del nuevo índice.
-- [ ] n de `risk_factor` del 10-K vigente: AAPL 28, NVDA 27 y MSFT 8 (igual que el catálogo).
+- [x] `parsed[start:end] == text` en el 100% de los chunks del nuevo índice.
+- [x] n de `risk_factor` del 10-K vigente: AAPL 28, NVDA 27 y MSFT 8 (igual que el catálogo).
 **Verificación:** `uv run pytest tests/unit/test_sections.py tests/unit/test_chunking.py -q`
 **Dependencias:** T1 · **Archivos:** `ingestion/sections.py`, `ingestion/chunking.py`, `ingestion/pipeline.py`, `tests/unit/test_sections.py`, `tests/unit/test_chunking.py`
 
@@ -109,7 +109,8 @@ Definition of Done (todas las tareas):
 - `currency: PEN` en la metadata.
 **Criterios de aceptación:**
 - [x] El manifest tiene 24 docs. Los sha256 de los 23 anteriores no cambian.
-- [ ] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test.
+- [ ] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test. *(26 fijados en el test; falta tu revisión de los títulos)*
+- [ ] *`currency: PEN`: pasa a T14 (`config/assets.yaml`), no a la metadata de chunks.*
 **Verificación:** `uv run python -m ingestion.download && uv run python -m ingestion.parse` · comparar los sha256 · `uv run pytest tests/unit/test_sections.py -q`
 **Dependencias:** T6 · **Archivos:** `ingestion/download.py`, `config/corpus.yaml`, `ingestion/sections.py`, `ingestion/parse.py` (si hace falta), `tests/unit/test_sections.py`
 

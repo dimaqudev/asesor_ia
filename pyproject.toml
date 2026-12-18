@@ -38,7 +38,7 @@ markers = ["online: needs network and real credentials (OpenAI, SEC, Alpaca); ru
 [tool.ruff]
 line-length = 118
 target-version = "py312"
-extend-exclude = [".venv", "artifacts", "data"]
+extend-exclude = [".venv", "artifacts", "data", ".claude"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]

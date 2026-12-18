@@ -21,6 +21,7 @@ from common.paths import PARSED, RAW, raw_file
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 PARSE_VERSION = "p1"
+SEC_FORMS = ("10-K", "10-Q", "20-F")  # Item-structured SEC filings (20-F: foreign private issuers)
 
 BLOCK_TAGS = {"div", "p", "li", "tr", "table", "section", "article", "ul", "ol", "blockquote",
               "h1", "h2", "h3", "h4", "h5", "h6", "center", "body", "main", "header", "footer", "dl", "dt", "dd"}
@@ -246,7 +247,7 @@ def quality(doc: ParsedDoc) -> dict:
         issues.append("too_short")
     if q["alnum_ratio"] < 0.6:
         issues.append("low_alnum_ratio")
-    if doc.meta.get("doc_type") in ("10-K", "10-Q") and q["sections_l1"] < 5:
+    if doc.meta.get("doc_type") in SEC_FORMS and q["sections_l1"] < 5:
         issues.append("missing_item_structure")
     q["issues"] = issues
     return q
@@ -258,7 +259,7 @@ def parse_document(meta: dict) -> ParsedDoc:
         doc = parse_pdf(path, meta)
     elif path.suffix == ".md":
         doc = parse_markdown(path, meta)
-    elif meta.get("doc_type") in ("10-K", "10-Q"):
+    elif meta.get("doc_type") in SEC_FORMS:
         doc = parse_sec_html(path, meta)
     else:
         doc = parse_web_html(path, meta)

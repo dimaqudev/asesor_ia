@@ -1,5 +1,5 @@
 {
-  "downloaded_at": "2026-12-18T12:32:36",
+  "downloaded_at": "2026-12-18T15:51:37",
   "documents": [
     {
       "doc_id": "AAPL_10-K_2026-09-26",
@@ -285,6 +285,22 @@
       "sha256": "464a2555c6d2cf74ccf1f1c17d9e27bb0238728fd14f280b4b5516925ed7be5e",
       "raw_path": "data/raw/464a2555c6d2cf74.html",
       "bytes": 93705
+    },
+    {
+      "doc_id": "BAP_20-F_2025-12-31",
+      "ticker": "BAP",
+      "company": "Credicorp Ltd.",
+      "doc_type": "20-F",
+      "language": "en",
+      "source": "SEC EDGAR",
+      "period_end": "2025-12-31",
+      "filing_date": "2026-04-27",
+      "accession": "0001001290-26-000008",
+      "title": "Credicorp Ltd. Form 20-F for the period ended 2025-12-31",
+      "url": "https://www.sec.gov/Archives/edgar/data/1001290/000100129026000008/bap-20251231.htm",
+      "sha256": "da8bee9ffae1ed79d1b814f0a9d99976accdefbc1281ba907b776abacba0da87",
+      "raw_path": "data/raw/da8bee9ffae1ed79.html",
+      "bytes": 14582861
     },
     {
       "doc_id": "POL_perfiles_riesgo",

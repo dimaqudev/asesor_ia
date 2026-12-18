@@ -14,3 +14,6 @@ mlruns/
 # runtime databases (knowledge.db is rebuildable, ops.db is local state)
 data/*.db
 data/*.db-*
+
+# git worktrees of parallel agents
+.claude/worktrees/

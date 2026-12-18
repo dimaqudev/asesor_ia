@@ -1,12 +1,18 @@
 """Stage 1 of ingestion: fetch originals into data/raw/ (named by content hash) and write a lock manifest.
 
 Originals are the source of truth: with them we can re-parse / re-chunk any time without re-downloading.
-Run:  uv run python -m ingestion.download
+
+The manifest is a LOCK. A document already in it, whose raw file exists, is reused as is: re-running never pulls
+a newer fact sheet or a newer filing behind your back (that would move the parsed text and break golden spans).
+Only entries the lock does not cover yet are resolved and fetched. `--refresh` ignores the lock on purpose.
+
+Run:  uv run python -m ingestion.download [--refresh]
 """
 from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -71,23 +77,57 @@ def resolve_sec(client: httpx.Client, filing: dict) -> list[dict]:
     return out
 
 
-def main() -> None:
+def load_lock() -> dict[str, dict]:
+    path = RAW / "manifest.json"
+    if not path.exists():
+        return {}
+    return {d["doc_id"]: d for d in json.loads(path.read_text(encoding="utf-8"))["documents"]}
+
+
+def _locked(entry: dict | None) -> bool:
+    return bool(entry) and (ROOT / entry["raw_path"]).exists()
+
+
+def plan_remote(cfg: dict, lock: dict[str, dict], refresh: bool, resolve) -> tuple[list[dict], list[dict]]:
+    """Split remote documents into (reused from the lock, to fetch). `resolve(filing)` lists a company's filings;
+    it is only called for companies the lock does not cover, so locked companies cost zero requests."""
+    reused, fetch = [], []
+    for filing in cfg["sec"]["filings"]:
+        mine = [d for d in lock.values() if d.get("ticker") == filing["ticker"] and d.get("source") == "SEC EDGAR"
+                and d.get("doc_type") in filing["forms"]]
+        if not refresh and mine and all(_locked(d) for d in mine):
+            reused += mine
+        else:
+            fetch += resolve(filing)
+    for meta in cfg["urls"]:
+        entry = lock.get(meta["doc_id"])
+        if not refresh and _locked(entry):
+            reused.append(entry)
+        else:
+            fetch.append(dict(meta))
+    return reused, fetch
+
+
+def main(refresh: bool = False) -> None:
     if CORPUS_OVERRIDE:
         raise SystemExit("ingestion.download writes the shared corpus: run it from the main checkout "
                          "without ASESORIA_CORPUS_DIR (see common/paths.py)")
     cfg = yaml.safe_load((CONFIG / "corpus.yaml").read_text(encoding="utf-8"))
     RAW.mkdir(parents=True, exist_ok=True)
     ua = os.environ.get(cfg["sec"]["user_agent_env"], DEFAULT_UA)
+    lock = load_lock()
     docs: list[dict] = []
 
     with _client(ua) as client:
-        remote = []
-        for filing in cfg["sec"]["filings"]:
-            remote += resolve_sec(client, filing)
+        def resolve(filing: dict) -> list[dict]:
             time.sleep(0.2)  # SEC fair-access: stay far below 10 req/s
-        remote += [dict(d) for d in cfg["urls"]]
+            return resolve_sec(client, filing)
 
-        for meta in remote:
+        reused, fetch = plan_remote(cfg, lock, refresh, resolve)
+        for meta in reused:
+            docs.append(meta)
+            print(f"  {meta['doc_id']:<34} {'locked':>11}  {meta['raw_path']}")
+        for meta in fetch:
             resp = client.get(meta["url"])
             resp.raise_for_status()
             ext = _ext_from(meta["url"], resp.headers.get("content-type", ""))
@@ -104,8 +144,8 @@ def main() -> None:
 
     manifest = {"downloaded_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "documents": docs}
     (RAW / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(docs)} documents -> {RAW / 'manifest.json'}")
+    print(f"{len(docs)} documents ({len(reused)} locked, {len(fetch)} fetched) -> {RAW / 'manifest.json'}")
 
 
 if __name__ == "__main__":
-    main()
+    main(refresh="--refresh" in sys.argv[1:])

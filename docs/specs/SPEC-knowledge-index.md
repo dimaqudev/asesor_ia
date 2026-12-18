@@ -22,7 +22,9 @@ Producir el **índice semántico versionado** que consume `retrieval`, y el text
 ### C1. Corpus v2
 - `config/corpus.yaml`: `{ticker: BAP, cik: 1001290, company: "Credicorp Ltd.", forms: {"20-F": 1}}`. `download.resolve_sec` ya es genérico por formulario.
 - **Estructura de un 20-F:** los riesgos están en *Item 3. Key Information → D. Risk Factors*, y no en un *Item 1A*. El parser marca los Items como nivel 1 y las líneas en negrita como nivel 2, así que "D. Risk Factors" y los títulos de cada riesgo quedan al mismo nivel. `sections.classify` (C3) maneja este caso.
-- Las cifras del 20-F de BAP están en soles (PEN, en miles: "S/(000)"). Se registra `currency: PEN` en la metadata del documento.
+- Las cifras del 20-F de BAP están en soles (PEN, en miles: "S/(000)"). La moneda vive en `config/assets.yaml` (`company-db`), no en la metadata del documento.
+- **Hecho (T8a, 2026-12-18):** descarga incremental que respeta el lock (los 23 sha256 no cambiaron) y `parse.SEC_FORMS` incluye `20-F`. Antes, el 20-F caía en el parser web genérico y quedaba con 0 secciones; ahora tiene 23 Items y 355 subsecciones. Los 23 parseados previos son byte a byte idénticos.
+- Para `classify` (T6/T8b): en el 20-F, los riesgos son los títulos de nivel 2 dentro de *Item 3* que siguen a "3. DRisk Factors" y van hasta el siguiente Item. Los encabezados de categoría ("Macroeconomic Risks", "Legal and Regulatory Risks"…) son cortos y casi vacíos: se excluyen con el mismo umbral de > 600 caracteres que usa el catálogo.
 
 ### C2. Embeddings por API (OpenAI directo)
 - `common/embeddings.py`: el `embedding_model` de la config acepta `openai:<model>[@<dims>]` (p. ej. `openai:text-embedding-3-small`, `openai:text-embedding-3-large@1024`). Sin prefijo, o con `local:`, se usa fastembed (compatibilidad con EXP-001 y EXP-002).

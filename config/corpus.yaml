@@ -7,6 +7,8 @@ sec:
     - {ticker: AAPL, cik: 320193, company: "Apple Inc.", forms: {"10-K": 2, "10-Q": 2}}
     - {ticker: MSFT, cik: 789019, company: "Microsoft Corporation", forms: {"10-K": 2, "10-Q": 2}}
     - {ticker: NVDA, cik: 1045810, company: "NVIDIA Corporation", forms: {"10-K": 2, "10-Q": 2}}
+    # Credicorp (Peru, NYSE: BAP) files a 20-F as a foreign private issuer; risk factors live in Item 3.D, IFRS, PEN
+    - {ticker: BAP, cik: 1001290, company: "Credicorp Ltd.", forms: {"20-F": 1}}
 urls:
   - {doc_id: AGG_factsheet, ticker: AGG, doc_type: etf_factsheet, language: en, source: iShares,
      title: "iShares Core U.S. Aggregate Bond ETF (AGG) - Fact Sheet",

@@ -268,3 +268,48 @@ def test_stats_count_tokens_calls_and_cost(cache, api):
 def test_empty_input_makes_no_call(cache, api):
     out = Embedder("openai:text-embedding-3-large@16", cache=cache).embed_passages([])
     assert out.shape == (0, 16) and api.call_count == 0
+
+
+# ------------------------------------------------------------------ Gemini (OpenAI-compatible endpoint)
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/embeddings"
+
+
+@pytest.fixture
+def gemini_api(tmp_path, monkeypatch):
+    env = tmp_path / "gemini.env"
+    env.write_text(f"LLM_GEMINI_API_KEY={FAKE_KEY}\n", encoding="utf-8")     # alternative name of GEMINI_API_KEY
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("ASESORIA_ENV_FILE", str(env))
+    settings_mod.get_settings.cache_clear()
+    with respx.mock(assert_all_mocked=True) as router:
+        yield router.post(GEMINI_URL)
+
+
+def _gemini_reply(request: httpx.Request) -> httpx.Response:
+    """As the real endpoint answers: no `usage`, and `index` missing on the first item."""
+    body = json.loads(_reply(request, shuffle=False).content)
+    del body["usage"], body["data"][0]["index"]
+    return httpx.Response(200, headers={"content-type": "application/json"}, content=json.dumps(body))
+
+
+def test_gemini_uses_prefixes_and_estimates_cost(gemini_api, cache):
+    gemini_api.mock(side_effect=_gemini_reply)
+    emb = Embedder("gemini:gemini-embedding-2@16", cache=cache)
+    out = emb.embed_passages(["a" * 400, "b" * 400])
+    sent = json.loads(gemini_api.calls[0].request.content)
+    assert sent["input"] == ["title: none | text: " + "a" * 400, "title: none | text: " + "b" * 400]
+    assert sent["dimensions"] == 16 and sent["model"] == "gemini-embedding-2"
+    assert np.allclose(out, _expected(sent["input"], 16), atol=1e-5)           # order kept without the first index
+    assert emb.stats["provider"] == "gemini" and emb.stats["tokens_estimated"] is True
+    assert emb.stats["tokens"] == 210 and emb.stats["usd_estimate"] == pytest.approx(210 * 0.20 / 1e6)
+
+    emb.embed_queries(["riesgo"])
+    assert json.loads(gemini_api.calls[1].request.content)["input"] == ["task: search result | query: riesgo"]
+
+
+def test_gemini_401_names_its_own_variable_without_the_key(gemini_api, cache):
+    gemini_api.mock(return_value=httpx.Response(401, json={"error": {"message": f"bad key {FAKE_KEY}"}}))
+    with pytest.raises(EmbeddingError, match="GEMINI_API_KEY") as err:
+        Embedder("gemini:gemini-embedding-2", cache=cache).embed_passages(["x"])
+    assert FAKE_KEY not in str(err.value)

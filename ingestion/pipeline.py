@@ -35,7 +35,7 @@ import numpy as np
 import yaml
 
 from common import emb_cache
-from common.embeddings import Embedder, parse_model_name
+from common.embeddings import API_PROVIDERS, Embedder, parse_model_name
 from common.hashing import point_uuid, stable_hash
 from common.paths import INDEXES, QDRANT
 from ingestion.chunking import CHUNK_VERSION, chunk_document
@@ -113,6 +113,7 @@ def build_index(cfg: dict, force: bool = False) -> str:
             "config": ingestion_config(cfg),
             "embedding_model": cfg["embedding_model"], "dim": int(vectors.shape[1]),
             "embedding_provider": stats["provider"], "tokens": stats["tokens"],
+            "tokens_estimated": stats.get("tokens_estimated", False),
             "usd_estimate": stats["usd_estimate"], "cache_hits": stats["cache_hits"], "api_calls": stats["api_calls"],
             "qdrant_collection": collection,
             "n_docs": len(docs), "n_chunks": len(chunks),
@@ -133,7 +134,7 @@ def build_index(cfg: dict, force: bool = False) -> str:
 
 
 def _embed(model_name: str, texts: list[str]) -> tuple[np.ndarray, dict]:
-    cache = emb_cache.EmbeddingCache() if parse_model_name(model_name)[0] == "openai" else None
+    cache = emb_cache.EmbeddingCache() if parse_model_name(model_name)[0] in API_PROVIDERS else None
     try:
         emb = Embedder(model_name, cache=cache)
         vectors = emb.embed_passages(texts)

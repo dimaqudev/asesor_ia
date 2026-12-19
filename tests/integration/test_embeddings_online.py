@@ -1,6 +1,6 @@
-"""Contract with the real OpenAI embeddings API (paid, a few cents at most). Run by hand: pytest -m online.
+"""Contract with the real embeddings APIs (OpenAI, Gemini) (paid, a few cents at most). Run by hand: pytest -m online.
 
-Uses a throwaway cache so the API is really called; skipped when OPENAI_API_KEY is not configured.
+Uses a throwaway cache so the API is really called; each provider is skipped when its key is not configured.
 """
 from __future__ import annotations
 
@@ -11,16 +11,16 @@ from common.emb_cache import EmbeddingCache
 from common.embeddings import Embedder
 from common.settings import get_settings
 
-pytestmark = [
-    pytest.mark.online,
-    pytest.mark.skipif(not get_settings().openai_api_key, reason="OPENAI_API_KEY is not configured"),
-]
+pytestmark = pytest.mark.online
+MODELS = {"openai_api_key": "openai:text-embedding-3-small", "gemini_api_key": "gemini:gemini-embedding-2@1536"}
 
 
-@pytest.fixture
-def embedder(tmp_path):
+@pytest.fixture(params=MODELS)
+def embedder(request, tmp_path):
+    if not getattr(get_settings(), request.param):
+        pytest.skip(f"{request.param.upper()} is not configured")
     cache = EmbeddingCache(tmp_path / "emb_cache.sqlite")
-    yield Embedder("openai:text-embedding-3-small", cache=cache)
+    yield Embedder(MODELS[request.param], cache=cache)
     cache.close()
 
 

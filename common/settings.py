@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from common.paths import ROOT
@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_chat_model: str | None = None
     openai_embedding_model: str = "text-embedding-3-small"
+    gemini_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("gemini_api_key", "llm_gemini_api_key"))
     anthropic_api_key: SecretStr | None = None
     anthropic_chat_model: str = "claude-sonnet-5-5"
 

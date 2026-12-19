@@ -7,6 +7,9 @@ The model name picks the backend:
   "openai:<model>[@<dims>]"   OpenAI embeddings API (e.g. "openai:text-embedding-3-large@1024"). Paid, so every
                               vector goes through a disk cache (common/emb_cache.py) and usage is counted in
                               `stats` for the index manifest.
+  "gemini:<model>[@<dims>]"   same client and cache against Gemini's OpenAI-compatible endpoint (e.g.
+                              "gemini:gemini-embedding-2@1536"). It reports no token usage, so tokens and cost are
+                              estimated from the text length and `stats["tokens_estimated"]` is True.
   "local:<model>" or no prefix  fastembed (ONNX, CPU): no API key, deterministic, zero marginal cost. Configs
                               written before the prefix existed (EXP-001, EXP-002) have no prefix and keep
                               exactly their old behaviour.
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
@@ -30,14 +34,33 @@ PREFIXES = {
     "BAAI/bge-base-en-v1.5": ("Represent this sentence for searching relevant passages: ", ""),
     "nomic-ai/nomic-embed-text-v1.5": ("search_query: ", "search_document: "),
     "google/embeddinggemma-300m": ("task: search result | query: ", "title: none | text: "),
+    # takes no task_type parameter: the task goes in the text (ai.google.dev/gemini-api/docs/embeddings)
+    "gemini-embedding-2": ("task: search result | query: ", "title: none | text: "),
     "Qwen/Qwen3-Embedding-0.6B-Q": ("Instruct: Given a question about investments, retrieve passages that "
                                     "answer it\nQuery: ", ""),
 }
 
-# USD per 1M input tokens (OpenAI list prices); a model missing here gets usd_estimate=None, not a guess.
-PRICES_USD_PER_1M = {"text-embedding-3-small": 0.02, "text-embedding-3-large": 0.13}
+# USD per 1M input tokens (list prices); a model missing here gets usd_estimate=None, not a guess.
+PRICES_USD_PER_1M = {"text-embedding-3-small": 0.02, "text-embedding-3-large": 0.13, "gemini-embedding-2": 0.20}
 
-OPENAI_BATCH = 128       # inputs per request
+OPENAI_BATCH = 128       # inputs per request, unless the provider allows fewer
+
+
+@dataclass(frozen=True)
+class ApiProvider:
+    """A provider that speaks the OpenAI embeddings protocol."""
+    label: str
+    key_field: str           # field of common.settings.Settings
+    max_batch: int           # most inputs the provider accepts per request
+    base_url: str | None = None
+
+
+API_PROVIDERS = {
+    "openai": ApiProvider("OpenAI", "openai_api_key", max_batch=2048),
+    "gemini": ApiProvider("Gemini", "gemini_api_key", max_batch=100,
+                          base_url="https://generativelanguage.googleapis.com/v1beta/openai/"),
+}
+CHARS_PER_TOKEN = 4      # rough estimate, only for providers that do not report usage
 MAX_ATTEMPTS = 5         # per request, first try included
 TIMEOUT_S = 60.0
 BACKOFF_BASE_S = 1.0     # waits 1, 2, 4, 8 s between the 5 attempts
@@ -51,11 +74,12 @@ class EmbeddingError(RuntimeError):
 
 def parse_model_name(name: str) -> tuple[str, str, int | None]:
     """Split a model name: 'openai:m@256' -> ('openai', 'm', 256); 'local:m' and 'm' -> ('local', 'm', None)."""
-    if name.startswith("openai:"):
-        model, sep, dims = name.removeprefix("openai:").partition("@")
+    provider, colon, rest = name.partition(":")
+    if colon and provider in API_PROVIDERS:
+        model, sep, dims = rest.partition("@")
         if not model or (sep and not (dims.isdigit() and int(dims) > 0)):
-            raise ValueError(f"invalid embedding model {name!r}; expected 'openai:<model>[@<dims>]'")
-        return "openai", model, int(dims) if sep else None
+            raise ValueError(f"invalid embedding model {name!r}; expected '{provider}:<model>[@<dims>]'")
+        return provider, model, int(dims) if sep else None
     return "local", name.removeprefix("local:"), None
 
 
@@ -93,16 +117,19 @@ class LocalEmbedder:
 
 
 class OpenAIEmbedder:
-    """OpenAI embeddings with batching, retries, output validation and a disk cache.
+    """Embeddings from OpenAI, or a provider with the same protocol (API_PROVIDERS), with batching, retries, output
+    validation and a disk cache.
 
     The API key is read (via settings) only when a request is actually needed, so a fully cached rebuild or
     query works without one. The SDK's own retries are disabled: our loop below is the single, testable policy.
     """
 
-    def __init__(self, model: str, dims: int | None = None, cache: EmbeddingCache | None = None):
+    def __init__(self, model: str, dims: int | None = None, cache: EmbeddingCache | None = None,
+                 provider: str = "openai"):
         self.model = model
         self.dims = dims
-        self.stats = _new_stats("openai", model, dims)
+        self.provider = API_PROVIDERS[provider]
+        self.stats = _new_stats(provider, model, dims)
         self._cache = cache
         self._client = None
 
@@ -110,11 +137,11 @@ class OpenAIEmbedder:
         if self._client is None:
             import httpx
             import openai
-            key = get_settings().require("openai_api_key")
+            key = get_settings().require(self.provider.key_field)
             # A classic httpx client (supported by the SDK) instead of its bundled httpx2: `respx` patches httpx,
             # so unit tests intercept the very code path production runs.
-            self._client = openai.OpenAI(api_key=key, max_retries=0, timeout=TIMEOUT_S,
-                                         http_client=httpx.Client(timeout=TIMEOUT_S))
+            self._client = openai.OpenAI(api_key=key, base_url=self.provider.base_url, max_retries=0,
+                                         timeout=TIMEOUT_S, http_client=httpx.Client(timeout=TIMEOUT_S))
         return self._client
 
     def _get_cache(self) -> EmbeddingCache:
@@ -132,8 +159,9 @@ class OpenAIEmbedder:
 
         missing = {k: t for k, t in zip(keys, texts, strict=True) if k not in vectors}  # dedupes repeated texts
         pending = list(missing.items())
-        for i in range(0, len(pending), OPENAI_BATCH):
-            batch = pending[i:i + OPENAI_BATCH]
+        size = min(OPENAI_BATCH, self.provider.max_batch)
+        for i in range(0, len(pending), size):
+            batch = pending[i:i + size]
             fresh = dict(zip([k for k, _ in batch], self._request([t for _, t in batch]), strict=True))
             cache.put_many(self.model, cache_dims, fresh)   # per batch: a later failure keeps what was paid for
             vectors.update(fresh)
@@ -155,32 +183,40 @@ class OpenAIEmbedder:
         kwargs: dict = {"model": self.model, "input": batch, "encoding_format": "float"}
         if self.dims:
             kwargs["dimensions"] = self.dims
-        client = self._get_client()
+        client, label = self._get_client(), self.provider.label
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 resp = client.embeddings.create(**kwargs)
                 break
             except openai.AuthenticationError:
                 # `from None`: the SDK error text may echo part of the key; it must not reach logs.
-                raise EmbeddingError("OpenAI rejected the API key (401): check OPENAI_API_KEY in .env") from None
+                raise EmbeddingError(f"{label} rejected the API key (401): check "
+                                     f"{self.provider.key_field.upper()} in .env") from None
             except (openai.APIConnectionError, openai.APIStatusError) as err:   # timeouts are connection errors
                 status = getattr(err, "status_code", None)
                 retryable = status is None or status in (408, 429) or status >= 500
                 if not retryable:
-                    raise EmbeddingError(f"OpenAI embeddings request failed ({status}): {err.message}") from None
+                    raise EmbeddingError(f"{label} embeddings request failed ({status}): {err.message}") from None
                 if attempt == MAX_ATTEMPTS:
-                    raise EmbeddingError(f"OpenAI embeddings failed after {MAX_ATTEMPTS} attempts "
+                    raise EmbeddingError(f"{label} embeddings failed after {MAX_ATTEMPTS} attempts "
                                          f"({type(err).__name__}, status={status})") from err
                 _sleep(min(BACKOFF_BASE_S * 2 ** (attempt - 1), BACKOFF_MAX_S))
 
         self.stats["api_calls"] += 1
-        self.stats["tokens"] += resp.usage.prompt_tokens if resp.usage else 0
+        if resp.usage:
+            self.stats["tokens"] += resp.usage.prompt_tokens
+        else:
+            self.stats["tokens"] += sum(len(t) for t in batch) // CHARS_PER_TOKEN
+            self.stats["tokens_estimated"] = True
         self.stats["usd_estimate"] = _usd(self.model, self.stats["tokens"])
         return self._validate(resp.data, len(batch))
 
     def _validate(self, data, n: int) -> np.ndarray:
-        items = sorted(data, key=lambda d: d.index)
-        if len(items) != n or [d.index for d in items] != list(range(n)):
+        def index(d) -> int:
+            return getattr(d, "index", None) or 0     # Gemini omits `index` when it is 0
+
+        items = sorted(data, key=index)
+        if len(items) != n or [index(d) for d in items] != list(range(n)):
             raise EmbeddingError(f"{self.model}: sent {n} inputs, got {len(items)} vectors")
         dims = {len(d.embedding) for d in items}
         if len(dims) != 1:
@@ -199,12 +235,9 @@ class Embedder:
     def __init__(self, model_name: str, cache: EmbeddingCache | None = None):
         self.model_name = model_name
         provider, model, dims = parse_model_name(model_name)
-        if provider == "openai":
-            self.backend: LocalEmbedder | OpenAIEmbedder = OpenAIEmbedder(model, dims, cache)
-            self.q_prefix, self.p_prefix = "", ""
-        else:
-            self.backend = LocalEmbedder(model)
-            self.q_prefix, self.p_prefix = PREFIXES.get(model, ("", ""))
+        self.backend: LocalEmbedder | OpenAIEmbedder = (
+            OpenAIEmbedder(model, dims, cache, provider) if provider in API_PROVIDERS else LocalEmbedder(model))
+        self.q_prefix, self.p_prefix = PREFIXES.get(model, ("", ""))
 
     @property
     def stats(self) -> dict:

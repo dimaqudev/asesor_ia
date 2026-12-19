@@ -30,7 +30,7 @@ Definition of Done (todas las tareas):
 **Criterios de aceptación:**
 - [x] `uv sync` limpio, sin `mlflow`.
 - [x] `Settings()` lee el `.env`; una clave faltante da un error claro solo al usarse.
-- [x] `uv run python -m evaluation.run experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
+- [x] `uv run python -m evaluation.retrieval.run experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
 **Verificación:** `uv run pytest -m "not online" -q` (test de settings); se borran `mlflow.db` y `mlruns/`.
 **Dependencias:** T0 · **Archivos:** `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `ingestion/sections.py` (contrato), `.env.example`, `evaluation/run.py`, `tests/unit/test_settings.py`, `tests/unit/test_paths.py`
 
@@ -120,8 +120,8 @@ Definition of Done (todas las tareas):
 - `ingestion/verify.py` con los chequeos del spec (○ autobúsqueda recortable).
 - Configs de EXP-007 (local, corpus v2) y EXP-008 (`openai:text-embedding-3-small`), y construcción de ambos índices.
 **Criterios de aceptación:**
-- [ ] Índice de OpenAI construido en < 3 min, con `usd_estimate` < USD 0.05; reconstruir → 0 llamadas a la API.
-- [ ] `verify` en verde en ambos índices. API simulada caída a mitad → no queda directorio de índice.
+- [ ] Índice de OpenAI construido en < 3 min, con `usd_estimate` < USD 0.05; reconstruir → 0 llamadas a la API. *(pendiente: falta OPENAI_API_KEY; reconstruir sin llamadas ya probado con API simulada)*
+- [ ] `verify` en verde en ambos índices. API simulada caída a mitad → no queda directorio de índice. *(EXP-007 y API simulada: hecho; EXP-008 espera la clave)*
 **Verificación:** `uv run python -m ingestion.pipeline experiments/EXP-008_*/config.yaml` · `uv run python -m ingestion.verify <id>` · `uv run pytest tests/unit/test_pipeline_atomic.py -q`
 **Dependencias:** T7, T8 · **Archivos:** `ingestion/pipeline.py`, `ingestion/verify.py`, `experiments/EXP-007_*/config.yaml`, `experiments/EXP-008_*/config.yaml`, `tests/unit/test_pipeline_atomic.py`
 
@@ -139,24 +139,24 @@ Definition of Done (todas las tareas):
 - `catalog.py` usa `ingestion.sections.classify`.
 - `eval/golden/retrieval_v2.yaml` = v1 + 4 a 6 casos de BAP, con la evidencia por sección o cita literal del catálogo (○ reducible a 2).
 **Criterios de aceptación:**
-- [ ] EXP-002 con golden v1 reproduce MRR@8 = 0.510 desde el nuevo módulo.
-- [ ] `load_golden(v2)` resuelve todos los spans (0 evidencias sin resolver) y BAP queda en el mismo grupo/split coherente.
+- [x] EXP-002 con golden v1 reproduce MRR@8 = 0.510 desde el nuevo módulo.
+- [x] `load_golden(v2)` resuelve todos los spans (0 evidencias sin resolver) y BAP queda en el mismo grupo/split coherente. *(6 casos BAP propuestos; falta tu revisión)*
 **Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-002_multilingual-emb --split dev` · `uv run python -m evaluation.retrieval.golden eval/golden/retrieval_v2.yaml`
 **Dependencias:** T8 · **Archivos:** `evaluation/retrieval/{__init__,golden,metrics,run,catalog}.py`, `eval/golden/retrieval_v2.yaml`
 
 ### T11: Filtros explícitos + `query_en` + `to_fragments` ★ (M)
 **Descripción:** `Retriever.search(query, query_en, filters)` con semántica de exclusión (RT-4); densa con `query` y BM25 con `query_en`; `retrieval/fragments.py` con citas `S1..Sn` (RT-1). Se borra `IndexView.vectors`.
 **Criterios de aceptación:**
-- [ ] `ticker=AAPL` conserva políticas y quita MSFT; `section_kind` es estricto; `latest` elige el 10-K 2026.
-- [ ] Los fragmentos traen `cite`, título, sección, periodo y URL, en orden de rango.
+- [x] `ticker=AAPL` conserva políticas y quita MSFT; `section_kind` es estricto; `latest` elige el 10-K 2026.
+- [x] Los fragmentos traen `cite`, título, sección, periodo y URL, en orden de rango.
 **Verificación:** `uv run pytest tests/unit/test_retrieval_filters.py tests/unit/test_fragments.py -q`
 **Dependencias:** T9, T10 · **Archivos:** `retrieval/pipeline.py`, `retrieval/query_filters.py`, `retrieval/fragments.py`, `retrieval/index.py`, `tests/unit/test_retrieval_filters.py`, `tests/unit/test_fragments.py`
 
 ### T12: Abstención por índice + degradación a BM25 + caché de consultas ★ (S)
 **Descripción:** τ por `index_id` desde `config/runtime.yaml` (RT-2, sin τ por defecto). Si la etapa densa falla, BM25 perezoso con `degraded=True` y sin abstención. LRU de embeddings de consulta.
 **Criterios de aceptación:**
-- [ ] Confianza < τ → `abstain`; τ ausente → error al cargar.
-- [ ] Etapa densa que lanza error → resultados BM25, `degraded=True` y `trace.errors` no vacío.
+- [x] Confianza < τ → `abstain`; τ ausente → error al cargar.
+- [x] Etapa densa que lanza error → resultados BM25, `degraded=True` y `trace.errors` no vacío.
 **Verificación:** `uv run pytest tests/unit/test_retrieval_resilience.py -q`
 **Dependencias:** T11 · **Archivos:** `retrieval/pipeline.py`, `config/runtime.yaml`, `tests/unit/test_retrieval_resilience.py`
 
@@ -166,8 +166,8 @@ Definition of Done (todas las tareas):
 - ○ EXP-009 (large@1024), EXP-010 (filtro de metadatos) y EXP-011 (densa con `query_en`).
 - Recalibrar τ y escribir `runtime.yaml`. Llenar la columna Decision y los `NOTES.md`.
 **Criterios de aceptación:**
-- [ ] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo.
-- [ ] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada.
+- [ ] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 registrado; la decisión espera EXP-008 y la revisión de u07)*
+- [ ] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada. *(provisional: EXP-007, τ 0.5129)*
 **Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-008_* --split dev` · revisar `LEADERBOARD.md`
 **Dependencias:** T12 · **Archivos:** `experiments/EXP-00{7..11}_*/{config.yaml,NOTES.md}`, `experiments/LEADERBOARD.md`, `config/runtime.yaml`
 

@@ -129,3 +129,33 @@ Con los recortes 1 a 4, la ola 1 baja a unas 15.5 h.
 ## Open questions
 - ¿"Aún no curar a mano" aplica también a los datos de ETF (`etf_facts.yaml`, ~35 valores con cita)? Si es que sí, T16 se reduce y `datos_etf` responde vía RAG.
 - ¿El primer commit va en una rama `main` (la que figura como principal) en lugar de `master`?
+
+---
+
+# Ola 2: reglas de idoneidad, agente y API
+Specs aprobados el 2026-12-19: [policy-engine](../docs/specs/SPEC-policy-engine.md), [advisor-agent](../docs/specs/SPEC-advisor-agent.md) y [api](../docs/specs/SPEC-api.md). De la ola 1 quedan abiertos T3 (claves de Alpaca) y la parte de T9 que espera una clave de OpenAI; no bloquean esta ola.
+
+## Decisiones de orden
+- **Cadena, no carriles:** `policy-engine` → `advisor-agent` → `api` dependen uno del otro. Se hace en secuencia, sin subagentes.
+- **Alpaca falso desde el principio (T21):** todo se prueba sin claves ni mercado abierto. Al tener las claves solo se confirma el contrato (T3, T28).
+- **Las órdenes antes que la conversación (T24 antes de T25):** es la parte con más riesgo, y se prueba sin LLM.
+
+```
+T17 ─► T18 ─► T19 ─┐
+T20 ───────────────┼─► T23 ─► T24 ─► T25 ─► T26 ─► T27 ─► T28 (claves de Alpaca y mercado abierto)
+T21 ─► T22 ────────┘                                  └─► ○ T29 página mínima
+```
+
+| Fase | Tareas |
+|---|---|
+| 5. Idoneidad | T17 a T19 → Checkpoint E |
+| 6. Agente | T20 a T25 → Checkpoint F |
+| 7. API y demo | T26 a T28, ○ T29 → Checkpoint G |
+
+## Riesgos de la ola 2
+| Riesgo | Mitigación |
+|---|---|
+| El formato real de Alpaca difiere del simulado | Un solo módulo lo interpreta (`MarketGateway`). T3 guarda respuestas reales como fixtures |
+| Las claves no llegan antes del lunes 21, 15:00 (Lima) | El video muestra el flujo en `dry_run`, y se dice que es simulado |
+| El conector de Anthropic es pre-release | Versión fija en `uv.lock`; se prueba con Claude real en T25, no al final |
+| Tiempo | Se recortan, en orden: T29, `GET /v1/companies` y `POST /v1/search` |

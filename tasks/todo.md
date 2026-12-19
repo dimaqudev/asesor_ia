@@ -109,7 +109,7 @@ Definition of Done (todas las tareas):
 - `currency: PEN` en la metadata.
 **Criterios de aceptación:**
 - [x] El manifest tiene 24 docs. Los sha256 de los 23 anteriores no cambian.
-- [ ] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test. *(26 fijados en el test; falta tu revisión de los títulos)*
+- [x] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test. *(26, aprobados el 2026-12-19)*
 - [ ] *`currency: PEN`: pasa a T14 (`config/assets.yaml`), no a la metadata de chunks.*
 **Verificación:** `uv run python -m ingestion.download && uv run python -m ingestion.parse` · comparar los sha256 · `uv run pytest tests/unit/test_sections.py -q`
 **Dependencias:** T6 · **Archivos:** `ingestion/download.py`, `config/corpus.yaml`, `ingestion/sections.py`, `ingestion/parse.py` (si hace falta), `tests/unit/test_sections.py`
@@ -140,7 +140,7 @@ Definition of Done (todas las tareas):
 - `eval/golden/retrieval_v2.yaml` = v1 + 4 a 6 casos de BAP, con la evidencia por sección o cita literal del catálogo (○ reducible a 2).
 **Criterios de aceptación:**
 - [x] EXP-002 con golden v1 reproduce MRR@8 = 0.510 desde el nuevo módulo.
-- [x] `load_golden(v2)` resuelve todos los spans (0 evidencias sin resolver) y BAP queda en el mismo grupo/split coherente. *(6 casos BAP propuestos; falta tu revisión)*
+- [x] `load_golden(v2)` resuelve todos los spans (0 evidencias sin resolver) y BAP queda en el mismo grupo/split coherente. *(6 casos BAP aprobados y u07 corregida el 2026-12-19)*
 **Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-002_multilingual-emb --split dev` · `uv run python -m evaluation.retrieval.golden eval/golden/retrieval_v2.yaml`
 **Dependencias:** T8 · **Archivos:** `evaluation/retrieval/{__init__,golden,metrics,run,catalog}.py`, `eval/golden/retrieval_v2.yaml`
 
@@ -166,8 +166,8 @@ Definition of Done (todas las tareas):
 - ○ EXP-009 (large@1024), EXP-010 (filtro de metadatos) y EXP-011 (densa con `query_en`).
 - Recalibrar τ y escribir `runtime.yaml`. Llenar la columna Decision y los `NOTES.md`.
 **Criterios de aceptación:**
-- [ ] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 registrado; EXP-013 con Gemini quedó bloqueado por la cuota gratuita; EXP-008 espera clave de OpenAI; falta revisar u07)*
-- [ ] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada. *(provisional: EXP-007, τ 0.5129)*
+- [x] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 adoptado; EXP-008 y EXP-013 sin medir por falta de clave y de cuota)*
+- [x] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada. *(EXP-007, τ 0.5129)*
 **Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-008_* --split dev` · revisar `LEADERBOARD.md`
 **Dependencias:** T12 · **Archivos:** `experiments/EXP-00{7..11}_*/{config.yaml,NOTES.md}`, `experiments/LEADERBOARD.md`, `config/runtime.yaml`
 
@@ -216,3 +216,94 @@ Definition of Done (todas las tareas):
 ### Checkpoint D: fin de la ola 1
 - [ ] Todos los success criteria de los 5 specs de la ola 1 marcados.
 - [ ] Revisión contigo → specs de la ola 2 (`policy-engine`, `advisor-agent`, `api`).
+
+---
+
+# Ola 2
+Definition of Done: la misma de arriba.
+
+## Fase 5: idoneidad
+
+### T17: Compras del día, compras comprometidas y cartera actualizada en `ops-store` ★ (S)
+**Criterios de aceptación:**
+- [ ] `orders.bought_today(client_id, day)` usa el día de mercado (America/New_York) y excluye fallidas y canceladas; `orders.committed(client_id)` devuelve las enviadas y aún no ejecutadas.
+- [ ] `clients.apply_fill(ticket_id, price)` actualiza posición, costo promedio y efectivo en una transacción; la segunda llamada no hace nada; sin orden `filled` lanza error.
+**Verificación:** `uv run pytest tests/unit/test_ops_portfolio.py -q` · **Dependencias:** ninguna · **Archivos:** `knowledge/ops.py`, `tests/unit/test_ops_portfolio.py`
+
+### T18: Motor de reglas y parámetros con cita ★ (M)
+**Criterios de aceptación:**
+- [ ] `evaluate()` es pura e implementa las 13 reglas, el orden de prioridad del veredicto y el monto máximo.
+- [ ] Ningún número de política en el código. Cada `quote` de `config/policy_rules.yaml` aparece literal en su sección y contiene el número.
+**Verificación:** `uv run pytest tests/unit/test_policy_engine.py tests/unit/test_policy_rules.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/policy/{__init__,engine,rules}.py`, `config/policy_rules.yaml`, tests
+
+### T19: 54 veredictos a mano y consistencia del monto máximo ★ (S)
+**Criterios de aceptación:**
+- [ ] 6 clientes × 9 activos: 54/54 contra la tabla escrita a mano desde las políticas.
+- [ ] Con carteras generadas, comprar `max_qty` pasa y `max_qty + 1` falla. Cobertura de `advisor/policy` ≥ 95%.
+**Verificación:** `uv run pytest tests/unit/test_policy_matrix.py -q` · **Dependencias:** T17, T18 · **Archivos:** `tests/unit/test_policy_matrix.py`
+
+### Checkpoint E
+- [ ] Tests en verde y commit subido. Muestro los 54 veredictos.
+
+## Fase 6: agente
+
+### T20: Calculadora y tendencia ★ (S)
+**Criterios de aceptación:**
+- [ ] Las 7 operaciones y `analizar_tendencia` (retornos, SMA, volatilidad, beta contra IVV) coinciden con valores calculados a mano; entradas inválidas devuelven `ToolError`.
+**Verificación:** `uv run pytest tests/unit/test_calculator.py tests/unit/test_trend.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/tools/{calculator,trend}.py`, tests
+
+### T21: `MarketGateway` y Alpaca falso ★ (M)
+**Criterios de aceptación:**
+- [ ] Un solo módulo interpreta quotes, barras, cuenta y órdenes; usa ask y, si no hay, el último cierre, con su fecha.
+- [ ] El falso simula: ejecutada, aceptada, error, tiempo agotado y caída total.
+**Verificación:** `uv run pytest tests/unit/test_market_gateway.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/market.py`, `tests/fakes/alpaca.py`, tests
+
+### T22: Tabla `turns` y middleware `Audit`, `Evidence`, `Untrusted` y límites ★ (M)
+**Criterios de aceptación:**
+- [ ] Cada tool queda en `tool_calls`; los ids de cita son únicos en la sesión; `</datos_externos>` incrustado queda neutralizado; tope de 12 llamadas.
+**Verificación:** `uv run pytest tests/unit/test_middleware.py -q` · **Dependencias:** T21 · **Archivos:** `knowledge/{ops.py,schema_ops.sql}`, `advisor/middleware.py`, tests
+
+### T23: Tools de conocimiento, empresa y cliente ★ (M)
+**Criterios de aceptación:**
+- [ ] Ninguna tool acepta `client_id`; sin evidencia no se devuelven fragmentos; los errores son `ToolError`.
+**Verificación:** `uv run pytest tests/unit/test_tools.py -q` · **Dependencias:** T19 a T22 · **Archivos:** `advisor/tools/{knowledge,client}.py`, tests
+
+### T24: Flujo de órdenes ★ (M)
+**Criterios de aceptación:**
+- [ ] Sin ticket vigente e idéntico: 0 llamadas a Alpaca y 0 aprobaciones mostradas.
+- [ ] 4:59 ejecuta y 5:01 vence; se revalida al aprobar; sin reintentos; doble aprobación ejecuta una vez.
+**Verificación:** `uv run pytest tests/unit/test_order_flow.py -q` · **Dependencias:** T23 · **Archivos:** `advisor/orders.py`, `advisor/middleware.py`, tests
+
+### T25: `Advisor`, prompt, validador y sesiones ★ (M)
+**Criterios de aceptación:**
+- [ ] Con LLM guionado: citas inventadas eliminadas, frase exacta sin evidencia, disclaimer siempre, sesión recuperada tras reinicio.
+- [ ] Con Claude real y Alpaca falso en `dry_run`: los 3 escenarios, con traza guardada.
+**Verificación:** `uv run pytest tests/unit/test_advisor.py -q` · script manual · **Dependencias:** T24 · **Archivos:** `advisor/{agent,validator}.py`, `advisor/prompts/advisor_v1.md`, tests
+
+### Checkpoint F
+- [ ] Los 3 escenarios con Claude real. Costo y latencia por turno registrados.
+
+## Fase 7: API y demo
+
+### T26: Rutas, autenticación y errores ★ (M)
+**Criterios de aceptación:**
+- [ ] Cada código de error del spec tiene su test; doble aprobación simultánea: una ejecución y un 409.
+**Verificación:** `uv run pytest tests/api -q` · **Dependencias:** T25 · **Archivos:** `api/{main,schemas,errors}.py`, `pyproject.toml` (`fastapi`, `uvicorn`), `tests/api/`
+
+### T27: Escenarios por HTTP y `openapi.json` versionado ★ (S)
+**Criterios de aceptación:**
+- [ ] Los 3 escenarios por HTTP en `dry_run`; `docs/openapi.json` igual al generado.
+**Verificación:** `uv run pytest tests/api -q` · **Dependencias:** T26 · **Archivos:** `docs/openapi.json`, `tests/api/test_scenarios.py`
+
+### T28: Orden real en paper trading ★ (S) · requiere claves y mercado abierto
+**Criterios de aceptación:**
+- [ ] C002 compra 5 MSFT por la API con aprobación; estado `filled`; visible en el panel de Alpaca. Cierra T3.
+**Dependencias:** T27 · **Archivos:** `docs/specs/SPEC-market-mcp.md`, fixtures
+
+### T29: Página mínima ○ (S)
+**Criterios de aceptación:**
+- [ ] Conversar, ver citas y confirmar o rechazar una orden con cuenta regresiva; todo el contenido se inserta como texto.
+**Dependencias:** T27 · **Archivos:** `api/static/index.html`
+
+### Checkpoint G: fin de la ola 2
+- [ ] Success criteria de los 3 specs marcados → spec del evaluador.

@@ -1,7 +1,7 @@
 -- knowledge.db: structured map per ticker, rebuilt from public sources by knowledge/build.py (never edited by hand).
 -- Schema of docs/ideas/asesoria-d1-base-empresas.md §4.1 with the changes of SPEC-company-db:
 --   companies.currency (+ listing_currency, asset_class, exchange, xbrl_taxonomy); financial_facts.currency,
---   derived, derived_from, source; risk_factors.status also 'n/a'; meta(build_hash, built_at, sources_json).
+--   derived, derived_from, estimated, basis_shares, source; risk_factors.status also 'n/a'; meta(build_hash, built_at, sources_json).
 -- Applied to an EMPTY file only (the build writes a temporary database and renames it), so no IF NOT EXISTS.
 
 CREATE TABLE meta (
@@ -66,6 +66,8 @@ CREATE TABLE financial_facts (
   form TEXT NOT NULL, accession TEXT NOT NULL, filed TEXT NOT NULL,
   derived INTEGER NOT NULL DEFAULT 0 CHECK (derived IN (0, 1)),   -- 1: discrete quarter = YTD difference
   derived_from TEXT,                 -- e.g. "FY 0000320193-26-000026 - 9M 0000320193-26-000020"
+  estimated INTEGER NOT NULL DEFAULT 0 CHECK (estimated IN (0, 1)),   -- 1: approximation (derived quarterly EPS)
+  basis_shares REAL,                 -- per-share metrics: weighted shares behind the value; shows stock splits
   source TEXT NOT NULL DEFAULT 'xbrl',
   PRIMARY KEY (ticker, metric, period_end, duration, fiscal_period),
   CHECK (accession <> '')            -- CD-2
@@ -109,6 +111,7 @@ WITH p AS (
     MAX(CASE WHEN metric = 'operating_income' THEN value END) AS operating_income,
     MAX(CASE WHEN metric = 'net_income' THEN value END) AS net_income,
     MAX(CASE WHEN metric = 'eps_diluted' THEN value END) AS eps_diluted,
+    MAX(CASE WHEN metric = 'eps_diluted' THEN basis_shares END) AS eps_shares,
     MAX(CASE WHEN metric = 'operating_cash_flow' THEN value END) AS operating_cash_flow,
     MAX(CASE WHEN metric = 'total_assets' THEN value END) AS total_assets,
     MAX(CASE WHEN metric = 'total_equity' THEN value END) AS total_equity,
@@ -123,7 +126,8 @@ SELECT p.*,
   p.net_income / NULLIF(p.revenue, 0) AS net_margin,
   p.revenue / NULLIF(prev.revenue, 0) - 1 AS revenue_yoy,
   p.net_income / NULLIF(prev.net_income, 0) - 1 AS net_income_yoy,
-  p.eps_diluted / NULLIF(prev.eps_diluted, 0) - 1 AS eps_diluted_yoy
+  CASE WHEN MAX(p.eps_shares, prev.eps_shares) <= 1.3 * MIN(p.eps_shares, prev.eps_shares)   -- NULL across a split
+    THEN p.eps_diluted / NULLIF(prev.eps_diluted, 0) - 1 END AS eps_diluted_yoy
 FROM p LEFT JOIN p AS prev ON prev.ticker = p.ticker AND prev.fiscal_year = p.fiscal_year - 1;
 
 -- Same per fiscal quarter: discrete quarters (reported or derived) and balances at the quarter end.

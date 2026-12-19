@@ -1,17 +1,18 @@
-"""Build data/knowledge.db: the structured map per ticker (identity, documents, sections, risk factors, ETF facts).
-See docs/specs/SPEC-company-db.md.
+"""Build data/knowledge.db: the structured map per ticker (identity, documents, sections, XBRL fundamentals, risk
+factors, ETF facts). See docs/specs/SPEC-company-db.md.
 
 Why a database next to the RAG index: numbers and lists ("how many risk factors", "latest 10-K") are answered
 exactly from tables, with a citation, instead of hoping retrieval lands on the right chunk of a long table.
 
 Two properties make it safe to rebuild at any time:
-  idempotent  the build hashes ALL its inputs (parsed corpus, curated YAMLs, schema and the code that interprets
-              them). Same hash as the existing database -> nothing is done.
+  idempotent  the build hashes ALL its inputs (parsed corpus, cached XBRL JSON, curated YAMLs, schema and the code
+              that interprets them). Same hash as the existing database -> nothing is done.
   atomic      it writes a temporary file next to the target and renames it at the end, so readers never see a
               half-built database and a failed build leaves the previous one in place. ops.db is never touched
               (CD-5).
 No LLM is involved (CD-1): sections come from ingestion.sections.classify (the ONE definition of section_kind),
-identity from config/corpus.yaml + config/assets.yaml, ETF facts from config/etf_facts.yaml with literal quotes
+identity from config/corpus.yaml + config/assets.yaml, numbers from the cached SEC companyfacts (knowledge.xbrl
+downloads them; the build itself never uses the network), ETF facts from config/etf_facts.yaml with literal quotes
 checked against the parsed fact sheet.
 
 Run:  uv run python -m knowledge.build [--force]
@@ -26,7 +27,7 @@ import sqlite3
 import time
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -37,7 +38,7 @@ from common.hashing import sha256_bytes, stable_hash
 from common.paths import CONFIG, DATA, PARSED, ROOT
 from ingestion.parse import Line, ParsedDoc, Section
 from ingestion.sections import classify
-from knowledge.xbrl import fiscal_quarter_of
+from knowledge.xbrl import XBRL_DIR, fiscal_quarter_of, load_metrics, load_xbrl_manifest, normalise
 
 KNOWLEDGE_DB = DATA / "knowledge.db"
 SCHEMA = Path(__file__).with_name("schema_knowledge.sql")
@@ -248,6 +249,23 @@ def section_and_risk_rows(docs: list[ParsedDoc], documents: dict[str, dict]) -> 
     return sections, [r for rs in risks_by_doc.values() for r in rs]
 
 
+def financial_rows(companies: list[dict], xbrl_dir: Path, metrics_yaml: Path) -> list[dict]:
+    """Normalised companyfacts of every stock. A cached file must match the sha256 recorded when downloaded."""
+    manifest = load_xbrl_manifest(xbrl_dir)
+    rows: list[dict] = []
+    for c in companies:
+        entry = manifest.get(c["ticker"])
+        if c["asset_type"] != "stock" or entry is None:
+            continue
+        path = xbrl_dir / entry["file"]
+        if not path.exists() or sha256_bytes(path.read_bytes()) != entry["sha256"]:
+            raise BuildError(f"{path} is missing or does not match its sha256; run knowledge.xbrl download")
+        facts = normalise(json.loads(path.read_text(encoding="utf-8")), c["ticker"], c["currency"],
+                          c["fiscal_year_end"], load_metrics(metrics_yaml))
+        rows += [asdict(f) for f in facts]
+    return rows
+
+
 def etf_fact_rows(etf_cfg: dict, docs: dict[str, ParsedDoc], companies: dict[str, dict]) -> list[dict]:
     """Curated ETF facts. Each `quote` must appear literally in the parsed text of its document (CD-1)."""
     rows = []
@@ -300,9 +318,10 @@ def _write(path: Path, tables: dict[str, list[dict]], meta: dict) -> None:
 
 
 def build(db_path: Path = KNOWLEDGE_DB, parsed_dir: Path = PARSED, config_dir: Path = CONFIG,
-          force: bool = False) -> BuildResult:
+          xbrl_dir: Path = XBRL_DIR, force: bool = False) -> BuildResult:
     t0 = time.perf_counter()
-    sources = input_sources(parsed_dir, config_dir)
+    xbrl_files = {f"xbrl/{e['file']}": xbrl_dir / e["file"] for e in load_xbrl_manifest(xbrl_dir).values()}
+    sources = input_sources(parsed_dir, config_dir, xbrl_files)
     build_hash = stable_hash(sources, n=16)
     if not force and existing_hash(db_path) == build_hash:
         return BuildResult("up_to_date", build_hash, db_path, seconds=time.perf_counter() - t0)
@@ -316,6 +335,7 @@ def build(db_path: Path = KNOWLEDGE_DB, parsed_dir: Path = PARSED, config_dir: P
     sections, risks = section_and_risk_rows(docs, {d["doc_id"]: d for d in documents})
     tables = {
         "companies": companies, "documents": documents, "sections": sections, "risk_factors": risks,
+        "financial_facts": financial_rows(companies, xbrl_dir, config_dir / "xbrl_metrics.yaml"),
         "etf_facts": etf_fact_rows(etf_cfg, {d.doc_id: d for d in docs}, by_ticker),
     }
     meta = {"build_hash": build_hash, "built_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -351,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         summary = ", ".join(f"{k}={v}" for k, v in result.counts.items())
         print(f"built {result.db_path} in {result.seconds:.1f}s (build_hash {result.build_hash}): {summary}")
+        if not result.counts["financial_facts"]:
+            print("warning: no fundamentals, the XBRL cache is empty; run: uv run python -m knowledge.xbrl download")
     return 0
 
 

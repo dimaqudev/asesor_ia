@@ -12,6 +12,7 @@ from common.paths import CONFIG
 from ingestion.sections import RISK_MIN_CHARS
 from knowledge import build as kb
 from knowledge.build import BuildError, build, normalise_title
+from knowledge.xbrl import download
 
 BODY = "x" * (RISK_MIN_CHARS + 50)
 STOCK = {"asset_type": "stock", "asset_class": "renta_variable", "currency": "USD", "fiscal_year_end": "09-26",
@@ -61,7 +62,8 @@ def corpus(tmp_path: Path) -> dict[str, Path]:
     write_yaml(config / "corpus.yaml", {"sec": {"filings": [{"ticker": "ACME", "cik": 1, "company": "Acme Inc."}]},
                                         "urls": [{"doc_id": "BND_factsheet", "ticker": "BND"}]})
     write_yaml(config / "assets.yaml", {"assets": {"ACME": STOCK, "BND": ETF}})
-    return {"db_path": tmp_path / "knowledge.db", "parsed_dir": parsed, "config_dir": config}
+    return {"db_path": tmp_path / "knowledge.db", "parsed_dir": parsed, "config_dir": config,
+            "xbrl_dir": tmp_path / "xbrl"}
 
 
 def query(corpus: dict, sql: str) -> list[tuple]:
@@ -176,3 +178,18 @@ def test_versioned_catalog_covers_the_corpus_with_the_policy_levels():
         "AAPL": 4, "MSFT": 4, "NVDA": 5, "BAP": 4, "AGG": 2, "IEF": 2, "TLT": 2, "LQD": 2, "IVV": 3}
     assert all("Perfiles §5" in r["risk_basis"] for r in rows.values())
     assert (rows["BAP"]["currency"], rows["BAP"]["listing_currency"]) == ("PEN", "USD")
+
+
+def test_facts_are_loaded_and_a_tampered_cache_is_rejected(corpus):
+    assets = {"ACME": STOCK | {"fiscal_year_end": "12-31"}, "BND": ETF}
+    write_yaml(corpus["config_dir"] / "assets.yaml", {"assets": assets})
+    (corpus["config_dir"] / "xbrl_metrics.yaml").write_bytes((CONFIG / "xbrl_metrics.yaml").read_bytes())
+    fact = {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "A-1", "form": "10-K",
+            "filed": "2026-02-01"}
+    facts = {"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": [fact]}}}}}
+    download({"ACME": 1}, corpus["xbrl_dir"], get=lambda url: json.dumps(facts).encode())
+    assert build(**corpus).counts["financial_facts"] == 1
+    assert query(corpus, "SELECT fiscal_year, net_income, currency FROM v_fundamentals_fy") == [(2025, 5.0, "USD")]
+    (corpus["xbrl_dir"] / "CIK0000000001.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(BuildError, match="sha256"):
+        build(**corpus)

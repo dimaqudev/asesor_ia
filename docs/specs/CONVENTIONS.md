@@ -4,7 +4,7 @@
 | Capa | Elección | Estado |
 |---|---|---|
 | Lenguaje y entorno | Python ≥ 3.12, `uv` | ya existe |
-| Agentes | `agent-framework` (MAF, Python) · `agent-framework-anthropic` (`--pre`, solo para el juez) · `mcp>=2.2,<3` | se agrega |
+| Agentes | `agent-framework-core` y `agent-framework-openai` (MAF, Python) · `agent-framework-anthropic` (pre-release, asesor) · `mcp>=2.3` | se agrega |
 | LLM y embeddings | `openai` (SDK oficial) · Anthropic vía MAF | se agrega |
 | API | `fastapi`, `uvicorn`, `pydantic-settings` | se agrega |
 | Datos | `qdrant-client` (embebido), `sqlite3` (stdlib), `numpy`, `pandas`, `pyyaml` | ya existe |
@@ -18,6 +18,7 @@ Aprobar los specs implica aprobar esta lista de dependencias. Cualquier otra req
 ```
 OPENAI_API_KEY=            OPENAI_CHAT_MODEL=           OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ANTHROPIC_API_KEY=         ANTHROPIC_CHAT_MODEL=claude-sonnet-5-5
+GEMINI_API_KEY=            # opcional (también LLM_GEMINI_API_KEY)
 ALPACA_API_KEY=            ALPACA_SECRET_KEY=           ALPACA_PAPER_TRADE=true
 ALPACA_TOOLSETS=account,trading,stock-data,news,assets
 SEC_USER_AGENT="AsesorIA-research-bot <email>"           EMBED_THREADS=8

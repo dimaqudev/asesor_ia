@@ -9,9 +9,10 @@
 ## Decisiones vigentes
 1. **Arquitectura D1:** un solo agente de Microsoft Agent Framework (`Agent` + `@tool` + `MCPStdioTool`), Python 3.12 y uv.
 2. **Proveedores de modelos directos, sin intermediarios:**
-   - **Asesor:** OpenAI vía `OpenAIChatClient` (Responses API). Es GA y la ruta mejor documentada de MAF.
-   - **Embeddings:** OpenAI `text-embedding-3-small`, con el SDK `openai` (la misma clave).
-   - **Juez del evaluador:** Anthropic vía `AnthropicClient` (`agent-framework-anthropic`, pre-release), modelo `claude-sonnet-5-5`. Es de otra familia para reducir el sesgo de autopreferencia. Como es pre-release, solo lo usa el evaluador; si falla, el juez cae a OpenAI y el sesgo se documenta.
+   *(Cambio propuesto con los specs de la ola 2, por las claves disponibles: no hay de OpenAI.)*
+   - **Asesor:** Claude `claude-sonnet-5-5` vía `AnthropicClient` (`agent-framework-anthropic`, pre-release, versión fija en `uv.lock`). Probado con tools y aprobación humana.
+   - **Embeddings:** modelo local `embeddinggemma-300m` (EXP-007). OpenAI y Gemini quedan implementados y se activan por config (EXP-008, EXP-013).
+   - **Juez del evaluador:** conviene otra familia que la del asesor, para reducir el sesgo de autopreferencia. Candidato: Gemini, que como juez no necesita tools; falta medir si alcanza su cuota gratuita. Se decide en la ola 3.
 3. **De D2 se adoptan dos piezas:** `OrderGuard` y abstención dentro de la tool de búsqueda.
 4. **Persistencia:** SQLite (`knowledge.db` reconstruible y `ops.db` operativo) y Qdrant embebido.
 5. **Corpus v2:** los 23 documentos actuales **+ el 20-F FY2025 de Credicorp (BAP)** (CIK 1001290, accession `0001001290-26-000008`, presentado el 2026-04-27). Además, XBRL `companyfacts` de AAPL, MSFT, NVDA y BAP, y datos curados de ETF.
@@ -29,10 +30,10 @@
 | `retrieval` | Búsqueda (densa, BM25 de respaldo, filtros explícitos), abstención τ, citas `[S#]`, experimentos y leaderboard | `knowledge-index` | [SPEC-retrieval](SPEC-retrieval.md) |
 | `company-db` | `knowledge.db` por empresa: identidad, documentos, secciones, fundamentales, risk factors (+ diff), ETF; consultas tipadas | `knowledge-index` | [SPEC-company-db](SPEC-company-db.md) |
 | `ops-store` | `ops.db`: clientes, perfiles, posiciones, órdenes (máquina de estados), snapshots, noticias, `tool_calls`, sesiones | — | [SPEC-ops-store](SPEC-ops-store.md) |
-| `policy-engine` | Motor de reglas determinista: idoneidad, límites de concentración y por orden, ticket de orden | `company-db`, `ops-store` | ola 2 |
+| `policy-engine` | Motor de reglas determinista: idoneidad, límites de concentración y por orden | `company-db`, `ops-store` | [SPEC-policy-engine](SPEC-policy-engine.md) |
 | `market-mcp` | `MCPStdioTool` de Alpaca: allowlist, solo paper, aprobación en `place_stock_order` | — | [SPEC-market-mcp](SPEC-market-mcp.md) |
-| `advisor-agent` | Agente MAF: prompt, tools (incluida `calculadora_financiera`), middleware (Audit, TurnEvidence, OrderGuard), sesiones, validador | `retrieval`, `company-db`, `ops-store`, `policy-engine`, `market-mcp` | ola 2 |
-| `api` | FastAPI con rutas OpenAPI | `advisor-agent`, `ops-store` | ola 2 |
+| `advisor-agent` | Agente MAF: prompt, tools (incluida `calculadora_financiera`), middleware (Audit, Evidence, Untrusted, OrderGuard), sesiones, validador | `retrieval`, `company-db`, `ops-store`, `policy-engine`, `market-mcp` | [SPEC-advisor-agent](SPEC-advisor-agent.md) |
+| `api` | FastAPI con rutas OpenAPI | `advisor-agent`, `ops-store` | [SPEC-api](SPEC-api.md) |
 | `evaluator` | Evaluador independiente por HTTP: 5 métricas, JSON/CSV, fallos | `api` (contrato), `retrieval` (métricas), `company-db` (verdad numérica) | ola 3 |
 
 ## Orden de construcción
@@ -49,6 +50,8 @@
 | `company-db` → consumidores | `knowledge.repo`: `ficha`, `fundamentales`, `comparar`, `riesgos`, `etf`, `company` (modelos Pydantic con cita `[F#]`) |
 | `ops-store` → consumidores | `knowledge.ops.OpsStore`: repos `clients`, `orders`, `snapshots`, `news`, `tool_calls`, `sessions` |
 | `market-mcp` → `advisor-agent` | `make_alpaca_tool(settings) -> MCPStdioTool` |
+| `policy-engine` → `advisor-agent` | `evaluate(PolicyInput, PolicyRules) -> SuitabilityResult` (puro, sin red ni LLM) |
+| `advisor-agent` → `api` | `Advisor.chat(...)` y `Advisor.decide(...)` → `TurnResult` |
 | `api` → `evaluator` | `openapi.json` versionado. El evaluador no importa código del asesor |
 
 ## Qué queda fuera del mapa

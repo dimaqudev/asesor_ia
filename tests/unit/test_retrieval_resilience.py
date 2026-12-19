@@ -1,10 +1,13 @@
 """Abstention by calibrated τ, BM25 fallback when the dense stage fails, and the query-embedding cache."""
 from __future__ import annotations
 
+import json
+
 import pytest
 import yaml
 from test_retrieval_filters import build_toy_index
 
+from common.paths import EXPERIMENTS
 from retrieval import pipeline, stages
 from retrieval.fragments import DEGRADED_NOTICE, to_fragments
 from retrieval.pipeline import MissingTau, Retriever
@@ -154,3 +157,15 @@ def test_repeated_queries_are_embedded_once(env):
     assert r.dense.embedder.queries == [Q, "another query"]
     assert [h.score for h in first.hits] == [h.score for h in second.hits]
     assert r.dense.embed_query.cache_info().maxsize == 1024
+
+
+# ------------------------------------------------------------------ the versioned config/runtime.yaml
+def test_versioned_runtime_matches_the_experiment_it_cites():
+    rt = pipeline.load_runtime()
+    exp = EXPERIMENTS / "EXP-007_corpus-v2"
+    metrics = json.loads((exp / "results" / "dev" / "metrics.json").read_text(encoding="utf-8"))
+    assert rt["index_id"] == metrics["index_id"]
+    assert rt["cfg"] == yaml.safe_load((exp / "config.yaml").read_text(encoding="utf-8"))["retrieval"]
+    assert 0 <= metrics["abstention"]["threshold"] - rt["tau"] < 1e-4     # rounded down, never up
+    assert rt["provisional"] is True
+    assert pipeline.runtime_tau(rt["index_id"], {**pipeline.DEFAULTS, **rt["cfg"]}) == rt["tau"]

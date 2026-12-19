@@ -1,0 +1,44 @@
+{
+  "parent": "EXP-002_multilingual-emb",
+  "mrr@k": {
+    "metric": "mrr@k",
+    "n": 46,
+    "mean_diff": -0.0018115942028985503,
+    "ci95": [
+      -0.005434782608695651,
+      0.0
+    ],
+    "fixed": [],
+    "broken": [],
+    "improved_rank": [],
+    "worse_rank": [
+      "p06"
+    ]
+  },
+  "hit@k": {
+    "metric": "hit@k",
+    "n": 46,
+    "mean_diff": 0.0,
+    "ci95": [
+      0.0,
+      0.0
+    ],
+    "fixed": [],
+    "broken": [],
+    "improved_rank": [],
+    "worse_rank": []
+  },
+  "evidence_recall@k": {
+    "metric": "evidence_recall@k",
+    "n": 46,
+    "mean_diff": 0.0,
+    "ci95": [
+      0.0,
+      0.0
+    ],
+    "fixed": [],
+    "broken": [],
+    "improved_rank": [],
+    "worse_rank": []
+  }
+}

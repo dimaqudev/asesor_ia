@@ -92,3 +92,13 @@ retrieval: {index_id: ..., cfg: {...}, tau: 0.xx, tau_source: "EXP-0xx dev best_
 
 ## Open questions
 - Ninguna bloqueante.
+
+## Implementado / desviaciones (T10 a T12 y T13 parcial, 2026-12-18)
+- **Reproducción:** EXP-002 con golden v1 da MRR@8 = 0.510 desde `evaluation.retrieval`, sin diferencias por pregunta salvo la latencia.
+- **Golden v2:** los 6 casos de BAP están en `status: proposed`. Además, **u07 (agencias del BCP) parece respondible con el corpus v2**; la etiqueta no se cambió y requiere tu decisión.
+- **Filtros:** `doc_type` es estricto (el spec no lo definía). Si el agente pasa algún filtro explícito, las reglas no se aplican. Un filtro que excluye todo devuelve 0 resultados. La regla "anual" conserva el 20-F.
+- **τ:** `Retriever` falla al cargar si falta τ o si se calibró con otra fuente de confianza (`dense`, `rerank_model`). `tau=None` desactiva la abstención de forma explícita y solo lo usan la evaluación y `verify`.
+- **`degraded`:** también se marca si falla el rerank, porque la confianza cambia de escala.
+- **Evaluación:** `--golden` corre otro golden y guarda en `results/<split>@<golden>/`. Solo se compara con el padre si el golden es el mismo. Un error de etapa aborta la corrida.
+- **EXP-007 (provisional):** con golden v1, ΔMRR@8 = -0.002 [-0.005, 0.000] frente a EXP-002, sin casos rotos. **El AUROC de no-respuesta baja de 0.927 a 0.736** por u05 y u07 (detalle en sus NOTES). Con golden v2 no se cumplen los success criteria (Hit@8 0.731, MRR@8 0.494, AUROC 0.757).
+- **Pendiente de T13:** EXP-008, la adopción final y la corrida de test.

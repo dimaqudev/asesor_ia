@@ -1,0 +1,19 @@
+# Retrieval configuration served at runtime (read by retrieval.pipeline.Retriever.from_runtime).
+#
+# PROVISIONAL: the final choice waits for EXP-008 (OpenAI embeddings, needs a key) and for the user's review of the
+# proposed golden v2 cases and of u07. See experiments/EXP-007_corpus-v2/NOTES.md.
+#
+# tau belongs to this index_id and scoring setup only. Recalibrate it on dev whenever either changes: cosine scales
+# differ between embedding models. The Retriever refuses to load an index that has no tau here.
+retrieval:
+  provisional: true
+  index_id: idx_b14fc7c0cb11        # EXP-007: uv run python -m ingestion.pipeline experiments/EXP-007_corpus-v2/config.yaml
+  cfg:
+    top_k: 8
+    candidates: 24
+    dense: true
+    lexical: false
+    rerank_model: null
+    metadata_filter: false
+  tau: 0.5129                       # best_threshold 0.51296, rounded down (same dev classification)
+  tau_source: "EXP-007 dev best_threshold, golden v2"

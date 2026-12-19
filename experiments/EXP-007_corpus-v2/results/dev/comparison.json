@@ -1,0 +1,68 @@
+{
+  "parent": "EXP-002_multilingual-emb",
+  "mrr@k": {
+    "metric": "mrr@k",
+    "n": 52,
+    "mean_diff": 0.04326923076923077,
+    "ci95": [
+      -0.0016025641025641023,
+      0.10256410256410256
+    ],
+    "fixed": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "broken": [],
+    "improved_rank": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "worse_rank": [
+      "p06"
+    ]
+  },
+  "hit@k": {
+    "metric": "hit@k",
+    "n": 52,
+    "mean_diff": 0.057692307692307696,
+    "ci95": [
+      0.0,
+      0.1346153846153846
+    ],
+    "fixed": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "broken": [],
+    "improved_rank": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "worse_rank": []
+  },
+  "evidence_recall@k": {
+    "metric": "evidence_recall@k",
+    "n": 52,
+    "mean_diff": 0.057692307692307696,
+    "ci95": [
+      0.0,
+      0.1346153846153846
+    ],
+    "fixed": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "broken": [],
+    "improved_rank": [
+      "b01",
+      "b05",
+      "b06"
+    ],
+    "worse_rank": []
+  }
+}

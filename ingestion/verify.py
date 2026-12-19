@@ -88,7 +88,7 @@ def check_filing_metadata(chunks: list[dict]) -> dict:
 
 
 def check_self_retrieval(index_id: str, manifest: dict) -> dict:
-    from evaluation.catalog import build_catalog
+    from evaluation.retrieval.catalog import build_catalog
     from retrieval.pipeline import Retriever
 
     in_index = set(manifest["documents"])

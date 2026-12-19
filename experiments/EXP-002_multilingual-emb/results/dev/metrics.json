@@ -65,8 +65,8 @@
     "balanced_accuracy": 0.9021739130434783
   },
   "latency_ms": {
-    "p50": 41.5,
-    "p95": 65.29499999999997
+    "p50": 36.650000000000006,
+    "p95": 74.35999999999997
   },
   "by_stratum": {
     "education": {
@@ -127,7 +127,7 @@
   "experiment": "EXP-002",
   "name": "multilingual-emb",
   "split": "dev",
-  "index_id": "idx_44f28ade0668",
+  "index_id": "idx_d73c14a0afde",
   "index": {
     "n_chunks": 2888,
     "chunk_chars": {
@@ -136,8 +136,9 @@
       "max": 1000
     },
     "timings_s": {
-      "chunk": 0.13,
-      "embed": 431.92
+      "chunk": 0.14,
+      "embed": 403.56,
+      "qdrant": 11.03
     },
     "embedding_model": "google/embeddinggemma-300m"
   },

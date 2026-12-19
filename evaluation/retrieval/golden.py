@@ -1,6 +1,11 @@
 """Golden set loading: resolve evidence to character spans in the parsed text, validate, split by group.
 
-Run (validation):  uv run python -m evaluation.golden eval/golden/retrieval_v1.yaml
+An evidence item may also name the catalog `section_id` (ingestion.sections.classify). It is then resolved by that id
+and its `section` title must match, so a re-parse that renumbers sections fails loudly instead of moving the truth.
+Cases with `status: proposed` still need a human review and must not back an adoption decision; cases without a
+status (all of v1) are reviewed.
+
+Run (validation):  uv run python -m evaluation.retrieval.golden eval/golden/retrieval_v1.yaml
 """
 from __future__ import annotations
 
@@ -12,8 +17,10 @@ from dataclasses import dataclass, field
 import yaml
 
 from ingestion.parse import ParsedDoc, load_all_parsed
+from ingestion.sections import classify
 
 TEST_FRACTION = 0.3
+STATUSES = ("reviewed", "proposed")
 
 
 @dataclass
@@ -32,10 +39,15 @@ class Case:
     answerable: bool
     split: str
     evidence: list[Evidence] = field(default_factory=list)
+    status: str = "reviewed"           # reviewed | proposed
 
 
 def _canon(s: str) -> str:
     return s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+
+
+def _title(s: str) -> str:
+    return re.sub(r"\s+", " ", _canon(s)).strip()
 
 
 def _normalised(text: str) -> tuple[str, list[int]]:
@@ -76,15 +88,19 @@ class Resolver:
             if doc_id not in self.docs:
                 raise ValueError(f"unknown doc {doc_id}")
             doc = self.docs[doc_id]
-            if "section" in item:
-                want = re.sub(r"\s+", " ", _canon(item["section"])).strip()
+            if "section_id" in item:
+                for s in classify(doc):
+                    if s.section_id == item["section_id"] and _title(s.title).startswith(_title(item["section"])):
+                        spans.append((doc_id, s.start, s.end))
+            elif "section" in item:
+                want = _title(item["section"])
                 for s in doc.sections:
-                    if re.sub(r"\s+", " ", _canon(s.title)).strip().startswith(want):
+                    if _title(s.title).startswith(want):
                         spans.append((doc_id, s.start, s.end))
                         break
             else:
                 norm, idx = self._norm_doc(doc_id)
-                needle = re.sub(r"\s+", " ", _canon(item["quote"])).strip()
+                needle = _title(item["quote"])
                 for m in re.finditer(re.escape(needle), norm):
                     spans.append((doc_id, idx[m.start()], idx[m.end() - 1] + 1))
         label = item.get("section") or item.get("quote")
@@ -106,8 +122,11 @@ def load_golden(path: str, split: str | None = None) -> list[Case]:
         answerable = c.get("answerable", True)
         if answerable and not ev:
             errors.append(f"{c['id']}: answerable case without evidence")
+        status = c.get("status", "reviewed")
+        if status not in STATUSES:
+            errors.append(f"{c['id']}: unknown status {status!r}")
         cases.append(Case(c["id"], c["q"], c["lang"], c["stratum"], c["group"], answerable,
-                          split_for(c["group"]), ev))
+                          split_for(c["group"]), ev, status))
     if errors:
         raise ValueError("golden set invalid:\n  " + "\n  ".join(errors))
     return [c for c in cases if split in (None, "all") or c.split == split]
@@ -120,6 +139,7 @@ if __name__ == "__main__":
     print("split  :", dict(Counter(c.split for c in cases)))
     print("stratum:", dict(Counter((c.stratum, c.split) for c in cases)))
     print("lang   :", dict(Counter(c.lang for c in cases)))
+    print("status :", dict(Counter(c.status for c in cases)))
     for c in cases:
         for e in c.evidence:
             if len(e.spans) > 1:

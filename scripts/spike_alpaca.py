@@ -5,7 +5,7 @@
   3. ask to buy 1 AAPL: MAF must pause with an approval request; we REJECT it and check no order exists;
   4. ask again and APPROVE it; the agent reports the order id/status (filled in market hours, else accepted).
 
-Needs in .env: ALPACA_API_KEY, ALPACA_SECRET_KEY (paper), OPENAI_API_KEY, OPENAI_CHAT_MODEL.
+Needs in .env: ALPACA_API_KEY, ALPACA_SECRET_KEY (paper), ANTHROPIC_API_KEY.
 Run:  uv run python scripts/spike_alpaca.py            (add --no-order to stop after step 2)
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ import asyncio
 import sys
 
 from agent_framework import Agent, Message
-from agent_framework.openai import OpenAIChatClient
+from agent_framework_anthropic import AnthropicClient
 
 from advisor.mcp_alpaca import ALPACA_ALLOWLIST, make_alpaca_tool
 from common.settings import get_settings
@@ -44,7 +44,7 @@ async def _answer(agent: Agent, session, result, approve: bool):
 
 async def main(place_order: bool) -> None:
     s = get_settings()
-    client = OpenAIChatClient(model=s.require("openai_chat_model"), api_key=s.require("openai_api_key"))
+    client = AnthropicClient(model=s.anthropic_chat_model, api_key=s.require("anthropic_api_key"))
     async with make_alpaca_tool(s) as alpaca:
         visible = sorted(f.name for f in alpaca.functions)
         print("visible tools:", visible)

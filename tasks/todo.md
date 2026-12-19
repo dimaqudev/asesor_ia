@@ -166,7 +166,7 @@ Definition of Done (todas las tareas):
 - ○ EXP-009 (large@1024), EXP-010 (filtro de metadatos) y EXP-011 (densa con `query_en`).
 - Recalibrar τ y escribir `runtime.yaml`. Llenar la columna Decision y los `NOTES.md`.
 **Criterios de aceptación:**
-- [ ] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 registrado; la decisión espera EXP-008 y la revisión de u07)*
+- [ ] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 registrado; EXP-013 con Gemini quedó bloqueado por la cuota gratuita; EXP-008 espera clave de OpenAI; falta revisar u07)*
 - [ ] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada. *(provisional: EXP-007, τ 0.5129)*
 **Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-008_* --split dev` · revisar `LEADERBOARD.md`
 **Dependencias:** T12 · **Archivos:** `experiments/EXP-00{7..11}_*/{config.yaml,NOTES.md}`, `experiments/LEADERBOARD.md`, `config/runtime.yaml`
@@ -186,8 +186,8 @@ Definition of Done (todas las tareas):
 - `config/assets.yaml` (9 tickers: sector, `risk_level`, `risk_basis`, moneda, cierre fiscal).
 - Tablas `companies`, `documents` (con `is_latest`), `sections` y `risk_factors` (○ diff `new/kept/removed`).
 **Criterios de aceptación:**
-- [ ] Conteo de `risk_factors` del 10-K vigente = 28/27/8; si hay diff, new + kept = conteo actual.
-- [ ] FK y PK sin violaciones; un segundo build con las mismas entradas es un no-op.
+- [x] Conteo de `risk_factors` del 10-K vigente = 28/27/8; si hay diff, new + kept = conteo actual.
+- [x] FK y PK sin violaciones; un segundo build con las mismas entradas es un no-op.
 **Verificación:** `uv run python -m knowledge.build` · `uv run pytest tests/unit/test_knowledge_quality.py -q`
 **Dependencias:** T8 · **Archivos:** `knowledge/schema_knowledge.sql`, `knowledge/build.py`, `config/assets.yaml`, `tests/unit/test_knowledge_quality.py`
 
@@ -197,8 +197,8 @@ Definition of Done (todas las tareas):
 - `config/xbrl_metrics.yaml` (us-gaap e ifrs-full).
 - Normalización: duración, duplicados por `filed`, Q4 derivado y moneda. `stale` para BAP.
 **Criterios de aceptación:**
-- [ ] AAPL, MSFT y NVDA: 6 métricas núcleo × (2 FY + 2 Q) = 100%. BAP: FY2024 en PEN.
-- [ ] Cruce: `revenue` y `net_income` del último FY de AAPL, MSFT y NVDA aparecen literalmente en su 10-K parseado (6/6).
+- [x] AAPL, MSFT y NVDA: 6 métricas núcleo × (2 FY + 2 Q) = 100%. BAP: FY2024 en PEN. *(72/72; 2 son BPA de Q4 estimado, marcado `estimated`)*
+- [x] Cruce: `revenue` y `net_income` del último FY de AAPL, MSFT y NVDA aparecen literalmente en su 10-K parseado (6/6).
 **Verificación:** `uv run python -m knowledge.build` · `uv run pytest tests/unit/test_knowledge_quality.py -q`
 **Dependencias:** T14 · **Archivos:** `knowledge/xbrl.py`, `config/xbrl_metrics.yaml`, `knowledge/build.py`, `tests/unit/test_knowledge_quality.py`
 
@@ -207,9 +207,9 @@ Definition of Done (todas las tareas):
 - `knowledge/repo.py`: `company`, `ficha`, `fundamentales`, `comparar` (aviso de calendario y moneda), `riesgos` y `etf`, con salidas Pydantic y cita `[F#]`, errores tipados y solo parámetros.
 - `config/etf_facts.yaml` curado con `quote` (○ si se pospone la curación, `etf()` devuelve "no disponible, usar RAG").
 **Criterios de aceptación:**
-- [ ] `ficha("AAPL")`, `fundamentales("BAP", ["revenue"], "anual", 2)` (con `stale=true`) y `riesgos("NVDA")` devuelven datos con cita.
-- [ ] `UnknownTicker` / `InvalidMetric`. `comparar(MSFT, AAPL)` incluye el aviso de calendario. Cada `quote` de ETF está en el texto parseado.
-- [ ] p95 del repo < 20 ms.
+- [x] `ficha("AAPL")`, `fundamentales("BAP", ["revenue"], "anual", 2)` (con `stale=true`) y `riesgos("NVDA")` devuelven datos con cita.
+- [x] `UnknownTicker` / `InvalidMetric`. `comparar(MSFT, AAPL)` incluye el aviso de calendario. Cada `quote` de ETF está en el texto parseado. *(ETF sin curar: 0 citas por ahora)*
+- [x] p95 del repo < 20 ms. *(≤ 4.6 ms con la CPU libre)*
 **Verificación:** `uv run pytest tests/unit/test_repo.py tests/unit/test_knowledge_quality.py -q`
 **Dependencias:** T15 · **Archivos:** `knowledge/repo.py`, `config/etf_facts.yaml`, `tests/unit/test_repo.py`, `tests/unit/test_knowledge_quality.py`
 

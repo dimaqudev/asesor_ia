@@ -1,0 +1,14 @@
+# ETF facts for knowledge.db `etf_facts` (SPEC-company-db). EMPTY ON PURPOSE: hand curation is postponed, so
+# knowledge.repo.etf() answers "not available, use RAG" and the agent reads the fact sheets with buscar_conocimiento.
+# To curate a value, add an entry; knowledge.build rejects it unless `quote` appears literally in the parsed fact
+# sheet and contains value_num.
+#   ticker      AGG | IEF | TLT | LQD | IVV
+#   field       expense_ratio | effective_duration | sec_yield_30d | net_assets | holdings | benchmark | inception
+#   value_num   number exactly as printed (no scaling); omit it for text fields
+#   value_text  text value (benchmark, inception)
+#   unit        "%", years, USD, ...
+#   as_of       YYYY-MM-DD printed on the fact sheet
+#   doc_id      e.g. AGG_factsheet
+#   quote       literal text of data/parsed/<doc_id>.json
+version: 1
+facts: []

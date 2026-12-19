@@ -17,7 +17,8 @@ metrics:
     non_negative: true
     concepts:
       us-gaap: [RevenueFromContractWithCustomerExcludingAssessedTax, Revenues, SalesRevenueNet]
-      # BAP is a bank: ifrs-full:Revenue is the total Credicorp tags as Revenue (interest + fees + insurance)
+      # BAP is a bank: this is the consolidated total of its segment note, i.e. GROSS interest and similar income
+      # plus other income, before interest expense. Not comparable with the sales of AAPL, MSFT or NVDA
       ifrs-full: [Revenue]
   net_income:
     label: Utilidad neta

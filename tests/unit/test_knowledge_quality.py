@@ -9,9 +9,10 @@ import re
 import sqlite3
 
 import pytest
+import yaml
 
-from common.paths import PARSED
-from knowledge.build import build, load_parsed
+from common.paths import CONFIG, PARSED
+from knowledge.build import _number_in, build, load_parsed
 from knowledge.xbrl import XBRL_DIR, load_metrics
 
 pytestmark = pytest.mark.skipif(not (PARSED / "manifest.json").exists(),
@@ -135,3 +136,13 @@ def test_latest_annual_figures_appear_literally_in_the_10k(con, ticker, metric):
     assert fiscal_year == doc_year
     printed = rf"(?<![\d,]){value / 1e6:,.0f}(?![\d,])"          # the whole number, not part of a longer one
     assert re.search(printed, load_parsed(PARSED, doc_id).text), printed
+
+
+# ------------------------------------------------------------------ ETF facts
+def test_every_curated_etf_quote_is_literal_and_contains_its_number(con):
+    """Vacuous while config/etf_facts.yaml is empty; it guards every entry added later."""
+    entries = yaml.safe_load((CONFIG / "etf_facts.yaml").read_text(encoding="utf-8"))["facts"]
+    for e in entries:
+        assert e["quote"] in load_parsed(PARSED, e["doc_id"]).text, e
+        assert e.get("value_num") is None or _number_in(e["value_num"], e["quote"]), e
+    assert con.execute("SELECT COUNT(*) FROM etf_facts").fetchone() == (len(entries),)

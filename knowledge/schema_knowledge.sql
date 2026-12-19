@@ -73,6 +73,7 @@ CREATE TABLE financial_facts (
   CHECK (accession <> '')            -- CD-2
 );
 CREATE INDEX ix_facts_lookup ON financial_facts (ticker, metric, duration, fiscal_year, fiscal_period);
+CREATE INDEX ix_facts_newest ON financial_facts (ticker, period_end);
 
 CREATE TABLE risk_factors (
   risk_id TEXT PRIMARY KEY,          -- = section_id (one risk factor per section)

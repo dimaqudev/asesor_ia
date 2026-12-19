@@ -1,0 +1,124 @@
+# Metric map for knowledge/xbrl.py: metric -> alternative XBRL concepts per taxonomy (SEC companyfacts).
+# For each metric and period the FIRST concept with data wins, so order matters: most specific / current first.
+#   unit:   currency (USD, PEN) | per_share (USD/shares, PEN/shares) | shares
+#   period: duration (flows: income statement, cash flow) | instant (balance sheet)
+#   share_count: per-share metrics only; weighted shares used to detect stock splits (see share_counts)
+#   non_negative: a derived quarter below zero means mis-tagged source facts, so it is left empty
+#   numerator:   EPS only; a missing quarter is ESTIMATED as derived numerator / implied shares, never subtracted
+# AAPL, MSFT and NVDA report in us-gaap (USD); BAP (Credicorp, 20-F) in ifrs-full (PEN). The unit must be the
+# company's reporting currency from config/assets.yaml: there is no FX conversion.
+# Adding a metric is an "ask first" change (SPEC-company-db, Boundaries).
+version: 1
+metrics:
+  revenue:
+    label: Ingresos
+    unit: currency
+    period: duration
+    non_negative: true
+    concepts:
+      us-gaap: [RevenueFromContractWithCustomerExcludingAssessedTax, Revenues, SalesRevenueNet]
+      # BAP is a bank: this is the consolidated total of its segment note, i.e. GROSS interest and similar income
+      # plus other income, before interest expense. Not comparable with the sales of AAPL, MSFT or NVDA
+      ifrs-full: [Revenue]
+  net_income:
+    label: Utilidad neta
+    unit: currency
+    period: duration
+    concepts:
+      us-gaap: [NetIncomeLoss]
+      # attributable to the parent, like us-gaap NetIncomeLoss; ProfitLoss includes minority interests
+      ifrs-full: [ProfitLossAttributableToOwnersOfParent, ProfitLoss]
+  eps_diluted:
+    label: BPA diluido
+    unit: per_share
+    period: duration
+    share_count: diluted
+    numerator: net_income
+    concepts:
+      us-gaap: [EarningsPerShareDiluted]
+      ifrs-full: [DilutedEarningsLossPerShare]
+  eps_basic:
+    label: BPA básico
+    unit: per_share
+    period: duration
+    share_count: basic
+    numerator: net_income
+    concepts:
+      us-gaap: [EarningsPerShareBasic]
+      ifrs-full: [BasicEarningsLossPerShare]
+  gross_profit:
+    label: Utilidad bruta
+    unit: currency
+    period: duration
+    concepts:
+      us-gaap: [GrossProfit]
+      ifrs-full: [GrossProfit]
+  operating_income:
+    label: Utilidad operativa
+    unit: currency
+    period: duration
+    concepts:
+      us-gaap: [OperatingIncomeLoss]
+      ifrs-full: [ProfitLossFromOperatingActivities]
+  total_assets:
+    label: Activos totales
+    unit: currency
+    period: instant
+    concepts:
+      us-gaap: [Assets]
+      ifrs-full: [Assets]
+  total_equity:
+    label: Patrimonio
+    unit: currency
+    period: instant
+    concepts:
+      us-gaap: [StockholdersEquity, StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest]
+      ifrs-full: [EquityAttributableToOwnersOfParent, Equity]
+  cash:
+    label: Efectivo y equivalentes
+    unit: currency
+    period: instant
+    concepts:
+      us-gaap: [CashAndCashEquivalentsAtCarryingValue, CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents]
+      ifrs-full: [CashAndCashEquivalents]
+  operating_cash_flow:
+    label: Flujo de caja operativo
+    unit: currency
+    period: duration
+    concepts:
+      us-gaap: [NetCashProvidedByUsedInOperatingActivities]
+      ifrs-full: [CashFlowsFromUsedInOperatingActivities]
+  dividends_per_share:
+    label: Dividendo por acción (declarado)
+    unit: per_share
+    period: duration
+    non_negative: true
+    share_count: basic
+    concepts:
+      us-gaap: [CommonStockDividendsPerShareDeclared, CommonStockDividendsPerShareCashPaid]
+      ifrs-full: [DividendsRecognisedAsDistributionsToOwnersPerShare]
+  buyback_amount:
+    label: Recompra de acciones (pagos)
+    unit: currency
+    period: duration
+    non_negative: true
+    concepts:
+      us-gaap: [PaymentsForRepurchaseOfCommonStock]
+      ifrs-full: [PaymentsToAcquireOrRedeemEntitysShares]
+
+share_counts:
+  diluted:
+    us-gaap: [WeightedAverageNumberOfDilutedSharesOutstanding]
+    ifrs-full: [AdjustedWeightedAverageShares]
+  basic:
+    us-gaap: [WeightedAverageNumberOfSharesOutstandingBasic]
+    ifrs-full: [WeightedAverageShares]
+
+# Ratios computed by knowledge/repo.py from the metrics above (same ticker, same period), never stored.
+ratios:
+  gross_margin: {label: Margen bruto, numerator: gross_profit, denominator: revenue}
+  operating_margin: {label: Margen operativo, numerator: operating_income, denominator: revenue}
+  net_margin: {label: Margen neto, numerator: net_income, denominator: revenue}
+
+# The six metrics the data-quality tests require for the last 2 FY and the last 2 quarters (AAPL, MSFT, NVDA).
+core: [revenue, net_income, eps_diluted, operating_income, total_assets, cash]

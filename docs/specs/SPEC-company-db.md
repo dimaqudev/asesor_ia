@@ -86,9 +86,20 @@ Cita `[F#]` = `{source, form, fiscal_year, fiscal_period, accession, concept | q
 - **Nunca:** extraer números con un LLM; convertir monedas sin fuente de tipo de cambio; text-to-SQL.
 
 ## Success criteria
-- [ ] `knowledge.build` genera `data/knowledge.db` en < 30 s desde JSON en caché.
-- [ ] Todas las pruebas de calidad de datos en verde.
-- [ ] `ficha("AAPL")`, `fundamentales("BAP", ["revenue"], "anual", 2)` y `riesgos("NVDA", solo_nuevos=True)` devuelven datos con cita.
+- [x] `knowledge.build` genera `data/knowledge.db` en < 30 s desde JSON en caché.
+- [x] Todas las pruebas de calidad de datos en verde.
+- [x] `ficha("AAPL")`, `fundamentales("BAP", ["revenue"], "anual", 2)` y `riesgos("NVDA", solo_nuevos=True)` devuelven datos con cita.
+
+## Implementado / desviaciones (T14–T16, 2026-12-18)
+- **BPA trimestral (cambia "Q4 = FY − 9M"):** el BPA no se resta, porque cada periodo divide entre sus propias acciones promedio. El Q4 se **estima** como utilidad neta derivada / acciones promedio implícitas y se marca `estimated=1` (más una nota en la respuesta). Contraste con los Q4 que las empresas sí reportaban: 26 casos comparables, 21 exactos, 25 a ≤ USD 0.01, máximo 0.04. En la cobertura núcleo, 2 de 72 celdas son estimadas: `eps_diluted` Q4 FY2026 de AAPL y de MSFT.
+- **Trimestres que se dejan vacíos** en vez de derivarse: métricas por acción a través de un split, montos reexpresados solo en uno de los dos acumulados, y resultados negativos en métricas que no pueden serlo. El YoY por acción tampoco cruza un split.
+- Se derivan también Q2 y Q3 (6M − Q1, 9M − 6M) cuando el filing solo trae acumulados (flujo de caja, recompras).
+- **Columnas extra:** `financial_facts.{derived_from, estimated, basis_shares}`, `risk_factors.{matched_risk_id, closest_title, similarity}`, `companies.{asset_class, exchange, listing_currency, xbrl_taxonomy}`. La PK de `financial_facts` incluye `fiscal_period`.
+- **Riesgos `new`:** el diff es por título (≥ 0.9), así que un riesgo reformulado sale como `new` + `removed`. En AAPL salen 10 `new` y casi todos son reformulaciones; por eso se guardan `closest_title` y `similarity`. `riesgos(..., solo_nuevos=True)` lanza `NoData` si no hay informe anterior (BAP), porque una lista vacía se leería como "no hay riesgos nuevos".
+- **`revenue` de BAP** (`ifrs-full:Revenue`) es el total consolidado de su nota de segmentos: ingresos brutos por intereses y similares más otros ingresos. No equivale a las ventas de las demás empresas.
+- **ETF:** `config/etf_facts.yaml` está vacío a propósito; `etf()` devuelve `available=false` con la indicación de usar `buscar_conocimiento`. El build ya valida las citas literales de lo que se agregue.
+- Errores tipados extra: `DatabaseMissing` e `InvalidArgument`.
+- Sin hacer: `tests/fixtures/human_verified.yaml` (opcional, requiere una persona).
 
 ## Open questions
 - Resuelto (2026-12-18): las cifras FY2025 de BAP no se curan por ahora; se responden vía RAG del 20-F, con `stale` en la BD.

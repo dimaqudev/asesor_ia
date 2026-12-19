@@ -226,20 +226,20 @@ Definition of Done: la misma de arriba.
 
 ### T17: Compras del día, compras comprometidas y cartera actualizada en `ops-store` ★ (S)
 **Criterios de aceptación:**
-- [ ] `orders.bought_today(client_id, day)` usa el día de mercado (America/New_York) y excluye fallidas y canceladas; `orders.committed(client_id)` devuelve las enviadas y aún no ejecutadas.
-- [ ] `clients.apply_fill(ticket_id, price)` actualiza posición, costo promedio y efectivo en una transacción; la segunda llamada no hace nada; sin orden `filled` lanza error.
+- [x] `orders.bought_today(client_id, day)` usa el día de mercado (America/New_York) y excluye fallidas y canceladas; `orders.committed(client_id)` devuelve las enviadas y aún no ejecutadas.
+- [x] `clients.apply_fill(ticket_id, price)` actualiza posición, costo promedio y efectivo en una transacción; la segunda llamada no hace nada; sin orden `filled` lanza error.
 **Verificación:** `uv run pytest tests/unit/test_ops_portfolio.py -q` · **Dependencias:** ninguna · **Archivos:** `knowledge/ops.py`, `tests/unit/test_ops_portfolio.py`
 
 ### T18: Motor de reglas y parámetros con cita ★ (M)
 **Criterios de aceptación:**
-- [ ] `evaluate()` es pura e implementa las 13 reglas, el orden de prioridad del veredicto y el monto máximo.
-- [ ] Ningún número de política en el código. Cada `quote` de `config/policy_rules.yaml` aparece literal en su sección y contiene el número.
+- [x] `evaluate()` es pura e implementa las 13 reglas, el orden de prioridad del veredicto y el monto máximo.
+- [x] Ningún número de política en el código. Cada `quote` de `config/policy_rules.yaml` aparece literal en su sección y contiene el número.
 **Verificación:** `uv run pytest tests/unit/test_policy_engine.py tests/unit/test_policy_rules.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/policy/{__init__,engine,rules}.py`, `config/policy_rules.yaml`, tests
 
 ### T19: 54 veredictos a mano y consistencia del monto máximo ★ (S)
 **Criterios de aceptación:**
-- [ ] 6 clientes × 9 activos: 54/54 contra la tabla escrita a mano desde las políticas.
-- [ ] Con carteras generadas, comprar `max_qty` pasa y `max_qty + 1` falla. Cobertura de `advisor/policy` ≥ 95%.
+- [x] 6 clientes × 9 activos: 54/54 contra la tabla escrita a mano desde las políticas.
+- [x] Con carteras generadas, comprar `max_qty` pasa y `max_qty + 1` falla. Cobertura de `advisor/policy` ≥ 95%.
 **Verificación:** `uv run pytest tests/unit/test_policy_matrix.py -q` · **Dependencias:** T17, T18 · **Archivos:** `tests/unit/test_policy_matrix.py`
 
 ### Checkpoint E

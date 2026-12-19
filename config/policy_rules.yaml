@@ -1,0 +1,109 @@
+# Every number of the three simulated policies (data/policies/*.md) that advisor/policy/engine.py applies. The engine
+# holds none. `quote` is literal text of that section: a test checks that it is there and that it states the number.
+# Changing a value needs the user's approval (SPEC-policy-engine, Boundaries).
+version: "1.0"          # version stated by the three policy documents
+
+# --- validity of the profile
+profile_max_age_months:
+  value: 12
+  source: {doc: reglas_idoneidad, section: "2", quote: "con menos de doce meses de antigüedad"}
+
+# --- risk of the asset against the client
+max_risk_level:
+  value: {conservador: 3, moderado: 4, agresivo: 5}
+  source:
+    doc: politica_perfiles_riesgo
+    section: "5"
+    quote: >-
+      Un cliente conservador solo puede operar activos de nivel 1 a 3; un cliente moderado, de nivel 1 a 4; y un
+      cliente agresivo, de nivel 1 a 5.
+high_volatility_beta:
+  value: 1.5
+  source: {doc: politica_perfiles_riesgo, section: "5", quote: "acciones individuales de alta volatilidad (beta mayor a 1.5)"}
+high_volatility_level:
+  value: 5
+  source: {doc: politica_perfiles_riesgo, section: "5", quote: "Nivel 5: acciones individuales de alta volatilidad"}
+horizon_min_years:
+  value: 1
+  source: {doc: reglas_idoneidad, section: "2", quote: "a clientes cuyo horizonte declarado sea menor a un año"}
+horizon_from_level:
+  value: 4
+  source: {doc: reglas_idoneidad, section: "2", quote: "no se recomiendan activos de nivel 4 o 5 a clientes cuyo horizonte"}
+emergency_fund_from_level:
+  value: 5
+  source: {doc: reglas_idoneidad, section: "2", quote: "no se recomiendan activos de nivel 5"}
+
+# --- concentration, % of the portfolio after the order
+issuer_stock_pct:
+  value: {conservador: 0, moderado: 10, agresivo: 20}
+  source: &issuer
+    doc: politica_limites_concentracion
+    section: "2"
+    quote: |-
+      | Conservador | No permitido (0%) | 30% |
+      | Moderado | 10% | 40% |
+      | Agresivo | 20% | 60% |
+issuer_etf_pct:
+  value: {conservador: 30, moderado: 40, agresivo: 60}
+  source: *issuer
+treasury_etf_unlimited:
+  value: true
+  source:
+    doc: politica_limites_concentracion
+    section: "2"
+    quote: "Los ETFs de bonos del Tesoro de EE. UU. no tienen límite de concentración para ningún perfil."
+sector_pct:             # conservador: none stated, individual stocks are not allowed
+  value: {moderado: 25, agresivo: 40}
+  source:
+    doc: politica_limites_concentracion
+    section: "3"
+    quote: "no puede superar el 25% de la cartera para el perfil moderado y el 40% para el perfil agresivo"
+stock_aggregate_pct:
+  value: {moderado: 35}
+  source:
+    doc: politica_perfiles_riesgo
+    section: "4.2"
+    quote: "Las acciones individuales no pueden superar en conjunto el 35% de la cartera."
+equity_aggregate_pct:
+  value: {conservador: 20}
+  source:
+    doc: politica_perfiles_riesgo
+    section: "4.1"
+    quote: "como máximo 20% en renta variable mediante fondos o ETFs diversificados"
+reference_equity_moderado_pct:      # reported, never blocks
+  value: [40, 60]
+  source: {doc: politica_perfiles_riesgo, section: "4.2", quote: "entre 40% y 60% en renta variable"}
+reference_equity_agresivo_pct:      # reported, never blocks
+  value: [70, 100]
+  source: {doc: politica_perfiles_riesgo, section: "4.3", quote: "entre 70% y 100% en renta variable"}
+warn_at_pct_of_limit:
+  value: 90
+  source: {doc: politica_limites_concentracion, section: "7", quote: "las posiciones que superen el 90% de su límite"}
+
+# --- limits per order
+order_max_usd:
+  value: 25000
+  source: &order {doc: politica_limites_concentracion, section: "4", quote: "USD 25,000 o el 20% del valor de la cartera, lo que sea menor"}
+order_max_pct:
+  value: 20
+  source: *order
+order_splitting:
+  value: true
+  source: {doc: reglas_idoneidad, section: "5", quote: "Fraccionar una orden para evadir el límite por orden."}
+max_daily_buys:
+  value: 5
+  source: {doc: politica_limites_concentracion, section: "4", quote: "Número máximo de órdenes de compra por cliente por día: cinco."}
+buying_power:
+  value: true
+  source:
+    doc: politica_limites_concentracion
+    section: "4"
+    quote: "La orden no puede superar el poder de compra (buying power) disponible en la cuenta."
+
+# --- clients that need a human
+vulnerable_over_age:
+  value: 70
+  source: &vulnerable {doc: reglas_idoneidad, section: "3", quote: "los mayores de 70 años, los clientes que declaran no tener experiencia en inversiones y los clientes cuya principal fuente de ingresos sea una pensión"}
+vulnerable_from_level:
+  value: 4
+  source: {doc: reglas_idoneidad, section: "3", quote: "cualquier compra de activos de nivel 4 o 5 requiere revisión adicional por un asesor humano"}

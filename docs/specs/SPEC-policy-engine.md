@@ -19,9 +19,9 @@ def evaluate(x: PolicyInput, rules: PolicyRules) -> SuitabilityResult: ...
 class PolicyInput(BaseModel):
     client: Client; profile: Profile | None          # knowledge.ops
     asset: Company                                   # knowledge.repo.company(): risk_level, sector, flags
-    holdings: list[Holding]                          # ticker, qty, price, price_source: market | avg_cost, + flags del activo
+    holdings: list[Holding]                          # activo, qty, price, price_source: market | avg_cost
     cash_usd: float
-    committed: list[Commitment]                      # compras enviadas y aún no ejecutadas: ticker, monto
+    committed: list[Commitment]                      # compras enviadas y aún no ejecutadas: activo, monto
     bought_today: list[Commitment]                   # compras del día (enviadas o ejecutadas)
     buying_power_usd: float | None                   # cuenta Alpaca; None si no se pudo consultar
     price_usd: float | None; beta: float | None      # beta calculada con barras (ver advisor-agent)
@@ -73,13 +73,15 @@ Los parámetros viven en `config/policy_rules.yaml`, cada uno con `source: {doc,
 
 ### Decisiones
 - **Nivel de riesgo:** parte del catálogo (`assets.yaml`). Una beta calculada mayor a 1.5 **sube** una acción a nivel 5, y nunca lo baja. Así, NVDA es nivel 5 aunque falte la beta: ante la duda, lo más estricto.
+- **Sin cantidad** (`qty=None`): una regla de monto falla si ya no queda margen, aunque la posición esté justo en su límite.
+- **Aritmética decimal**, para que una compra justo en el límite se juzgue con exactitud.
 - **Datos faltantes:** con `purpose="order"`, si falta el precio del activo, el de una posición o el poder de compra, el veredicto es `cannot_evaluate`. Con `purpose="analysis"` se valora con `avg_cost` y efectivo, y el resultado sale con `estimated=true`.
 - **Monto máximo:** es el menor de los márgenes de cada regla. `max_qty` usa acciones enteras. Es 0 si hay un `fail` que no depende del monto.
 - **Asignación de referencia** (p. ej. 40–60% en renta variable): es orientativa en la política, así que se informa en `detail` y no bloquea.
 
 ## Cambios en `ops-store` (sin tocar el esquema)
 - `orders.bought_today(client_id, day)` y `orders.committed(client_id)`.
-- `clients.apply_fill(ticket_id, price)`: al ejecutarse una orden, actualiza posición, costo promedio y efectivo en una sola transacción y una sola vez por ticket. Sin esto, los límites se calcularían siempre sobre la cartera inicial.
+- `clients.apply_fill(ticket_id, price)`: al ejecutarse una orden, actualiza posición, costo promedio y efectivo en una sola transacción y una sola vez por ticket (la marca es un evento en el historial de la orden). Sin esto, los límites se calcularían siempre sobre la cartera inicial.
 
 ## Testing
 | Test | Pasa si |
@@ -101,8 +103,8 @@ Cobertura de `advisor/policy`: ≥ 95%.
 - **Nunca:** que el LLM decida o modifique un veredicto; excepciones a los límites (Límites §6); inferir el perfil de la conversación.
 
 ## Success criteria
-- [ ] La tabla de 54 combinaciones y los casos límite en verde.
-- [ ] Ningún número de política escrito en el código: todos salen de `policy_rules.yaml`.
+- [x] La tabla de 54 combinaciones y los casos límite en verde.
+- [x] Ningún número de política escrito en el código: todos salen de `policy_rules.yaml`.
 
 ## Open questions
 - Ninguna. **Cliente vulnerable (resuelto el 2026-12-19):** `needs_human_review` no genera ticket y el agente deriva a un asesor humano. La política pide "revisión adicional por un asesor humano" y el piloto no tiene un segundo rol que la registre.

@@ -17,6 +17,7 @@ import argparse
 import csv
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -158,6 +159,7 @@ def write_leaderboard() -> None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")      # the summary prints Δ; a Windows console defaults to cp1252
     ap = argparse.ArgumentParser()
     ap.add_argument("experiment")
     ap.add_argument("--split", default="dev", choices=["dev", "test", "all"])

@@ -83,6 +83,9 @@ class Resolver:
 
     def resolve(self, item: dict) -> Evidence:
         doc_ids = item["doc"] if isinstance(item["doc"], list) else [item["doc"]]
+        quotes = item.get("quote", [])
+        quotes = quotes if isinstance(quotes, list) else [quotes]     # several quotes: any of them is enough
+        matched: set[str] = set()
         spans = []
         for doc_id in doc_ids:
             if doc_id not in self.docs:
@@ -100,10 +103,14 @@ class Resolver:
                         break
             else:
                 norm, idx = self._norm_doc(doc_id)
-                needle = _title(item["quote"])
-                for m in re.finditer(re.escape(needle), norm):
-                    spans.append((doc_id, idx[m.start()], idx[m.end() - 1] + 1))
-        label = item.get("section") or item.get("quote")
+                for quote in quotes:
+                    found = [(doc_id, idx[m.start()], idx[m.end() - 1] + 1)
+                             for m in re.finditer(re.escape(_title(quote)), norm)]
+                    matched |= {quote} if found else set()
+                    spans += found
+        if missing := [q for q in quotes if q not in matched]:
+            raise ValueError(f"evidence not found: {missing}")
+        label = item.get("section") or quotes[0]
         if not spans:
             raise ValueError(f"evidence not found: {item}")
         return Evidence(spans, label[:80])

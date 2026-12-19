@@ -21,12 +21,14 @@ def _cases(path) -> dict[str, dict]:
     return {c["id"]: c for c in yaml.safe_load(path.read_text(encoding="utf-8"))["cases"]}
 
 
-def test_v2_is_v1_unchanged_plus_proposed_bap_cases_in_one_split():
+def test_v2_is_v1_plus_reviewed_bap_cases_and_u07_relabelled():
     v1, v2 = _cases(V1), _cases(V2)
-    assert {k: v2[k] for k in v1} == v1
+    assert {k for k in v1 if v2[k] != v1[k]} == {"u07"}
+    assert v1["u07"]["answerable"] is False and v2["u07"].get("answerable", True)
+    assert {k: v2["u07"][k] for k in ("q", "group")} == {k: v1["u07"][k] for k in ("q", "group")}   # same split
     new = [v2[k] for k in v2.keys() - v1.keys()]
     assert 4 <= len(new) <= 6
-    assert {c["status"] for c in new} == {"proposed"}
+    assert not any("status" in c for c in v2.values())        # all reviewed
     assert {c["group"] for c in new} == {"bap-20f"} and split_for("bap-20f") == "dev"
     evidence = [e for c in new for e in c["evidence"]]
     assert all(e["doc"].startswith("BAP_") and ("section_id" in e or "quote" in e) for e in evidence)
@@ -45,6 +47,13 @@ def test_resolver_checks_section_id_against_the_title():
         r.resolve({"doc": "D", "section_id": "D#s0000", "section": "Risks"})
     with pytest.raises(ValueError, match="evidence not found"):
         r.resolve({"doc": "D", "quote": "gamma"})
+
+
+def test_several_quotes_mean_any_passage_but_all_must_exist():
+    r = Resolver([_doc()])
+    assert r.resolve({"doc": "D", "quote": ["alpha body", "beta body"]}).spans == [("D", 6, 16), ("D", 23, 33)]
+    with pytest.raises(ValueError, match="gamma"):
+        r.resolve({"doc": "D", "quote": ["alpha body", "gamma"]})
 
 
 def test_unknown_status_is_rejected(tmp_path, monkeypatch):
@@ -83,7 +92,7 @@ def test_every_evidence_span_resolves_on_the_corpus(corpus, path):
     cases = load_golden(str(path))           # raises listing any unresolved evidence
     assert len(cases) == len(_cases(path))
     assert all(e.spans for c in cases for e in c.evidence)
-    assert all(len(e.spans) == 1 for c in cases if c.status == "proposed" for e in c.evidence)
+    assert all(len(e.spans) == 1 for c in cases if c.group == "bap-20f" for e in c.evidence)
 
 
 def test_catalog_matches_the_versioned_file_and_includes_the_20f(corpus):

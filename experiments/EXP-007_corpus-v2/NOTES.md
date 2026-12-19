@@ -1,11 +1,27 @@
 # EXP-007 — corpus-v2
 
-**Decision:** provisional baseline for corpus v2; final adoption waits for EXP-008 and the review of golden v2
+**Decision:** adopted (2026-12-19): runtime configuration of the pilot; EXP-008 and EXP-013 could not be measured
 
 ## Setup
 EXP-002 unchanged (fixed 1000-char windows, `google/embeddinggemma-300m`, dense only, top_k=8) on corpus v2 = corpus
 v1 + the Credicorp (BAP) 20-F FY2025. Index `idx_b14fc7c0cb11`: 24 docs, 4,416 chunks (+1,528, all BAP), embedded in
 625 s on CPU (local, USD 0). `ingestion.verify` passes. Dev split only; test has not been looked at.
+
+## Update 2026-12-19: golden v2 reviewed
+The user accepted b01-b06 and relabelled u07 as answerable (BCP branches: 316 or 318, both stated in the 20-F). Both
+experiments were run again on dev with the corrected golden v2; these are the current numbers for v2:
+
+| Run | n | Hit@8 | MRR@8 | NoAns AUROC |
+|---|---|---|---|---|
+| EXP-002, golden v2 | 60 | 0.660 [0.53, 0.79] | 0.443 [0.34, 0.56] | 0.841 [0.73, 0.93] |
+| **EXP-007, golden v2** | 60 | 0.736 [0.62, 0.85] | 0.504 [0.40, 0.61] | 0.801 [0.55, 0.97] |
+
+Paired MRR@8: +0.061 [+0.006, +0.132]; fixed b01, b05, b06, u07; broken none. As below, this gain comes from having the
+20-F in the index, not from better ranking. The threshold does not move (0.51296). It now abstains on 6 of 7
+unanswerable questions; the miss is u05. Against SPEC-retrieval: Hit@8 (target 0.76), MRR@8 (0.51) and AUROC (0.90) are
+still not met. Abstention therefore cannot rest on the threshold alone: the answer step has to catch near-misses.
+
+The sections below were written before the review and keep the numbers of that moment.
 
 ## Result (dev)
 | Run | n | Hit@8 | MRR@8 | NoAns AUROC |

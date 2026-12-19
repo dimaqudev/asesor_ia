@@ -167,5 +167,5 @@ def test_versioned_runtime_matches_the_experiment_it_cites():
     assert rt["index_id"] == metrics["index_id"]
     assert rt["cfg"] == yaml.safe_load((exp / "config.yaml").read_text(encoding="utf-8"))["retrieval"]
     assert 0 <= metrics["abstention"]["threshold"] - rt["tau"] < 1e-4     # rounded down, never up
-    assert rt["provisional"] is True
+    assert rt["provisional"] is False
     assert pipeline.runtime_tau(rt["index_id"], {**pipeline.DEFAULTS, **rt["cfg"]}) == rt["tau"]

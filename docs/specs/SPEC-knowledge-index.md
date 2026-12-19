@@ -85,3 +85,10 @@ Salida: `artifacts/indexes/<id>/verify.json`. Código de salida ≠ 0 si un umbr
 
 ## Open questions
 - Ninguna bloqueante. El conteo real de risk factors del 20-F de BAP se fija después de revisarlo a mano.
+
+## Implementado / desviaciones (T9, 2026-12-18)
+- **Build atómico (KI-2):** carpeta temporal `.tmp-<index_id>-*` y colección de Qdrant propia de cada build; el último paso es el renombrado. El nombre de la colección queda en `manifest["qdrant_collection"]`, porque Qdrant embebido no permite renombrar colecciones. Los índices viejos usan su `index_id`.
+- **`exclude_docs` (clave nueva de ingesta):** fija un experimento a un subconjunto del corpus. EXP-001 y EXP-002 excluyen el 20-F de BAP; sin eso, volver a correrlos mediría el corpus v2. Forma parte del hash del índice.
+- **Índice EXP-007** `idx_b14fc7c0cb11`: 24 docs, 4,416 chunks, 625 s de embeddings en CPU, USD 0. `verify` en verde.
+- **EXP-008 no está construido** (falta `OPENAI_API_KEY`). El camino de OpenAI se probó con la API simulada: caída a mitad → no queda índice; reconstruir → 0 llamadas.
+- **Autobúsqueda:** es opcional (`--self-retrieval`) y **no pasa**: 73.4% (188 de 256) frente al 95%. El umbral no se cambió. 31 de los 68 fallos son campos de fact sheets sin el nombre del ETF, y en 26 el mismo texto del título aparece en otro documento devuelto (p. ej. el 10-K del año anterior). Por decidir: agregar el título del documento a la consulta o aceptar documentos equivalentes.

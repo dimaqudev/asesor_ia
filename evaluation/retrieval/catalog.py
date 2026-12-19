@@ -1,10 +1,14 @@
 """Rule-extracted catalog of answerable targets, the raw material for the golden set.
 
-Ground truth comes from document structure, never from an LLM: each catalog item is a real section (risk factor
-heading, policy section, guide heading) or a real line (fact sheet field) with its exact offsets. Questions are
-then written on top of catalog items; their evidence points back to these spans.
+Ground truth comes from document structure, never from an LLM: each catalog item is a real section (risk factor,
+policy section, guide heading) or a real line (fact sheet field) with its exact offsets. Questions are then
+written on top of catalog items; their evidence points back to these spans.
 
-Run:  uv run python -m evaluation.catalog > eval/golden/catalog.txt
+Risk factors and sections come from `ingestion.sections.classify`, the single definition of `section_kind`
+(KI-4), and carry its stable `section_id`; this is how the 20-F's risk factors (Item 3.D) enter the catalog.
+Only the latest 10-K / 10-Q / 20-F per ticker is cataloged (the golden set asks about "the latest report").
+
+Run:  uv run python -m evaluation.retrieval.catalog > eval/golden/catalog.txt
 """
 from __future__ import annotations
 
@@ -12,7 +16,8 @@ import json
 import re
 
 from common.paths import GOLDEN
-from ingestion.parse import load_all_parsed
+from ingestion.parse import SEC_FORMS, load_all_parsed
+from ingestion.sections import classify
 
 FACTSHEET_FIELDS = re.compile(r"(expense ratio|number of holdings|benchmark|fund inception|net assets|"
                               r"distribution yield|effective duration|30 day sec yield|weighted avg|ytm)", re.I)
@@ -23,23 +28,23 @@ def build_catalog() -> list[dict]:
     docs = load_all_parsed()
     latest = {}
     for d in docs:
-        if d.meta.get("doc_type") in ("10-K", "10-Q"):
+        if d.meta.get("doc_type") in SEC_FORMS:
             key = (d.meta["ticker"], d.meta["doc_type"])
             if key not in latest or d.meta["period_end"] > latest[key].meta["period_end"]:
                 latest[key] = d
     for d in docs:
         dt = d.meta.get("doc_type")
-        if dt in ("10-K", "10-Q"):
+        if dt in SEC_FORMS:
             if latest[(d.meta["ticker"], dt)] is not d:
                 continue
-            for l1 in [s for s in d.sections if s.level == 1 and "risk factors" in s.title.lower()]:
-                for s in d.sections:
-                    if s.level == 2 and l1.start <= s.start < l1.end and s.end - s.start > 600:
-                        items.append({"doc_id": d.doc_id, "kind": "risk_factor", "section": s.title,
-                                      "chars": s.end - s.start})
+            for s in classify(d):
+                if s.kind == "risk_factor":
+                    items.append({"doc_id": d.doc_id, "kind": "risk_factor", "section_id": s.section_id,
+                                  "section": s.title, "chars": s.end - s.start})
         elif dt in ("internal_policy", "investor_education"):
-            for s in d.sections:
-                items.append({"doc_id": d.doc_id, "kind": "section", "section": s.title, "chars": s.end - s.start,
+            for s in classify(d):
+                items.append({"doc_id": d.doc_id, "kind": "section", "section_id": s.section_id,
+                              "section": s.title, "chars": s.end - s.start,
                               "preview": d.text[s.start:s.end][len(s.title):len(s.title) + 160].strip()})
         elif dt == "etf_factsheet":
             for ln in d.lines:

@@ -10,6 +10,8 @@ ingestion:
   chunk_size: 1000
   overlap: 0
   contextual_header: false
+  # corpus v1 (23 docs): the BAP 20-F was added later (corpus v2, EXP-007 onwards)
+  exclude_docs: [BAP_20-F_2025-12-31]
   embedding_model: BAAI/bge-small-en-v1.5
 retrieval:
   top_k: 8

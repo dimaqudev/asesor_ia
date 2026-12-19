@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `advisor-agent` (depende de `retrieval`, `company-db`, `ops-store`, `policy-engine` y `market-mcp`) · ola 2 |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
-| Estado | Borrador, requiere aprobación |
+| Estado | Aprobado el 2026-12-19 |
 
 ## Objective
 Un solo agente de Microsoft Agent Framework que decide por sí mismo cuándo usar la base documental, las tools locales o el mercado (MCP), y cuándo proponer una orden. Cada decisión queda registrada.

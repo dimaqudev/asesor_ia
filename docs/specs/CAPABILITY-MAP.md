@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| Estado | **Aprobado el 2026-12-18**: P1 (la calculadora es una tool), P2 (proveedores directos), P3 (+ 20-F de Credicorp, sin curación manual por ahora), P4 (sí), P5 (`docs/specs/`). Specs de la ola 1 aprobados |
-| Fuentes | [Reto](../../Reto-Tecnico-AI-Engineer.md) · [Propuesta D1 + BD](../ideas/asesoria-d1-base-empresas.md) · [5 diseños](../ideas/asesoria-5-disenos.md) · [SPEC v0.1](SPEC.md), reemplazado donde contradice el reto |
+| Estado | **Aprobado el 2026-12-18**: P1 (la calculadora es una tool), P2 (proveedores directos), P3 (+ 20-F de Credicorp, sin curación manual por ahora), P4 (sí), P5 (`docs/specs/`). Specs de la ola 1 aprobados; los de la ola 2, el 2026-12-19 |
+| Fuentes | Reto técnico (documento de Credicorp Capital, no versionado) · [Propuesta D1 + BD](../ideas/asesoria-d1-base-empresas.md) · [5 diseños](../ideas/asesoria-5-disenos.md) · [SPEC v0.1](SPEC.md), reemplazado donde contradice el reto |
 | Índice | Este mapa es el índice. Convenciones comunes: [CONVENTIONS.md](CONVENTIONS.md). Cada módulo: `SPEC-<module-id>.md` |
 
 ## Decisiones vigentes
 1. **Arquitectura D1:** un solo agente de Microsoft Agent Framework (`Agent` + `@tool` + `MCPStdioTool`), Python 3.12 y uv.
 2. **Proveedores de modelos directos, sin intermediarios:**
-   *(Cambio propuesto con los specs de la ola 2, por las claves disponibles: no hay de OpenAI.)*
+   *(Cambio aprobado el 2026-12-19 con los specs de la ola 2, por las claves disponibles: no hay de OpenAI.)*
    - **Asesor:** Claude `claude-sonnet-5-5` vía `AnthropicClient` (`agent-framework-anthropic`, pre-release, versión fija en `uv.lock`). Probado con tools y aprobación humana.
    - **Embeddings:** modelo local `embeddinggemma-300m` (EXP-007). OpenAI y Gemini quedan implementados y se activan por config (EXP-008, EXP-013).
    - **Juez del evaluador:** conviene otra familia que la del asesor, para reducir el sesgo de autopreferencia. Candidato: Gemini, que como juez no necesita tools; falta medir si alcanza su cuota gratuita. Se decide en la ola 3.

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `api` (depende de `advisor-agent` y `ops-store`) · ola 2, último |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
-| Estado | Borrador, requiere aprobación |
+| Estado | Aprobado el 2026-12-19 |
 
 ## Objective
 Exponer el agente por HTTP con un contrato OpenAPI estable. La capa es delgada: valida, autentica y traduce; no contiene reglas de negocio.

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `policy-engine` (depende de `company-db` y `ops-store`) · ola 2, primero |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
-| Estado | Borrador, requiere aprobación |
+| Estado | Aprobado el 2026-12-19 |
 
 ## Objective
 Decidir **en código**, sin LLM y sin red, si una compra es idónea para un cliente y hasta qué monto. El agente solo explica el resultado.
@@ -105,4 +105,4 @@ Cobertura de `advisor/policy`: ≥ 95%.
 - [ ] Ningún número de política escrito en el código: todos salen de `policy_rules.yaml`.
 
 ## Open questions
-- **Cliente vulnerable:** propongo que `needs_human_review` **no** genere ticket y que el agente derive a un asesor. La política pide "revisión adicional por un asesor humano" y el piloto no tiene un segundo rol que la registre.
+- Ninguna. **Cliente vulnerable (resuelto el 2026-12-19):** `needs_human_review` no genera ticket y el agente deriva a un asesor humano. La política pide "revisión adicional por un asesor humano" y el piloto no tiene un segundo rol que la registre.

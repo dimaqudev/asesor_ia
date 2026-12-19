@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sqlite3
 import threading
@@ -17,9 +18,10 @@ import uuid
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 import yaml
 
@@ -30,6 +32,8 @@ OPS_DB = DATA / "ops.db"
 SCHEMA = Path(__file__).with_name("schema_ops.sql")
 SCHEMA_VERSION = "1"
 TICKET_TTL = timedelta(minutes=5)   # Política de límites §5: the confirmation expires after five minutes
+
+MARKET_TZ = ZoneInfo("America/New_York")   # "per day" limits count market days, not UTC or local ones
 
 Clock = Callable[[], datetime]
 Actor = Literal["user", "system", "agent"]
@@ -56,6 +60,10 @@ class InvalidTransition(ValueError):
     """The requested status change is not an edge of the order state machine (or its guard failed)."""
 
 
+class NotFilled(ValueError):
+    """A fill can only be applied to the portfolio of an order whose status is `filled`."""
+
+
 class UnknownTicket(KeyError):
     """No order with that ticket_id."""
 
@@ -66,6 +74,10 @@ class UnknownClient(KeyError):
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def market_day(at: datetime) -> date:
+    return at.astimezone(MARKET_TZ).date()
 
 
 def to_iso(dt: datetime) -> str:
@@ -309,6 +321,22 @@ class OrdersRepo:
                 return ticket
         return None
 
+    def bought_today(self, client_id: str, day: date) -> list[Ticket]:
+        """Buy orders the client sent on that market day, filled or still working. Failed and canceled ones bought
+        nothing. A `submitted` order whose outcome is unknown counts: for a limit, assume it went through."""
+        rows = self.store.conn.execute(
+            "SELECT o.*, e.at AS sent_at FROM orders o JOIN order_events e ON e.ticket_id = o.ticket_id"
+            " AND e.to_status = 'submitted' WHERE o.client_id = ? AND o.side = 'buy'"
+            " AND o.status IN ('submitted', 'accepted', 'filled') ORDER BY e.id", (client_id,)).fetchall()
+        return [_ticket(r) for r in rows if market_day(from_iso(r["sent_at"])) == day]
+
+    def committed(self, client_id: str) -> list[Ticket]:
+        """Buy orders sent but not filled, whatever the day: their cash is spoken for and not yet in positions."""
+        rows = self.store.conn.execute(
+            "SELECT * FROM orders WHERE client_id = ? AND side = 'buy' AND status IN ('submitted', 'accepted')"
+            " ORDER BY created_at, rowid", (client_id,)).fetchall()
+        return [_ticket(r) for r in rows]
+
     def events(self, ticket_id: str) -> list[dict]:
         """Audit trail of a ticket, oldest first."""
         rows = self.store.conn.execute(
@@ -362,6 +390,35 @@ class ClientsRepo:
         self._row(client_id)
         r = self.store.conn.execute("SELECT usd FROM cash WHERE client_id = ?", (client_id,)).fetchone()
         return float(r["usd"]) if r else 0.0
+
+    def apply_fill(self, ticket_id: str, price: float) -> bool:
+        """Move a filled buy into the client's portfolio: position, average cost and cash, in one transaction.
+
+        Returns False if it was already applied, so polling an order twice cannot buy twice. The mark is an event in
+        the ticket's audit trail (filled -> filled, with the price used), written in the same transaction.
+        """
+        if not (math.isfinite(price) and price > 0):
+            raise ValueError(f"fill price must be positive, got {price}")
+        with self.store.tx() as c:
+            o = c.execute("SELECT * FROM orders WHERE ticket_id = ?", (ticket_id,)).fetchone()
+            if o is None:
+                raise UnknownTicket(ticket_id)
+            if o["status"] != "filled" or o["side"] != "buy":
+                raise NotFilled(f"ticket {ticket_id} is a {o['side']} order in status {o['status']}")
+            if c.execute("SELECT 1 FROM order_events WHERE ticket_id = ? AND from_status = 'filled'",
+                         (ticket_id,)).fetchone():
+                return False
+            c.execute("INSERT INTO positions (client_id, ticker, qty, avg_cost) VALUES (?, ?, ?, ?)"
+                      " ON CONFLICT (client_id, ticker) DO UPDATE SET"
+                      " avg_cost = (qty * avg_cost + excluded.qty * excluded.avg_cost) / (qty + excluded.qty),"
+                      " qty = qty + excluded.qty", (o["client_id"], o["ticker"], o["qty"], price))
+            c.execute("INSERT INTO cash (client_id, usd) VALUES (?, ?)"
+                      " ON CONFLICT (client_id) DO UPDATE SET usd = usd + excluded.usd",
+                      (o["client_id"], -o["qty"] * price))
+            c.execute("INSERT INTO order_events (ticket_id, from_status, to_status, actor, at, fields_json)"
+                      " VALUES (?, 'filled', 'filled', 'system', ?, ?)",
+                      (ticket_id, to_iso(self.store.now()), json.dumps({"portfolio_applied": True, "price": price})))
+        return True
 
 
 class SnapshotsRepo:

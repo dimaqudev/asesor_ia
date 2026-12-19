@@ -1,0 +1,118 @@
+# Curated asset catalog for knowledge.db `companies` (SPEC-company-db). One entry per ticker of config/corpus.yaml;
+# a test checks that both lists match. The CIK and the company name of stocks come from corpus.yaml.
+#   risk_level   1..5 per Política de Perfiles de Riesgo §5 (data/policies/politica_perfiles_riesgo.md); risk_basis
+#                cites the rule. It is the static catalog level: policy-engine may raise a stock to 5 from live beta.
+#   currency     currency of the FUNDAMENTALS (XBRL). BAP reports IFRS in PEN although it trades on NYSE in USD
+#                (listing_currency). No FX conversion anywhere.
+#   fiscal_year_end  nominal MM-DD; 52/53-week calendars (AAPL, NVDA) end within a week of it. Drives the fiscal
+#                year/quarter of every fact and the calendar warning of `comparar`. Not curated for ETFs (unused).
+#   asset_class  renta_variable | renta_fija (Perfiles §4 reference allocations are by asset class).
+version: 1
+assets:
+  AAPL:
+    asset_type: stock
+    exchange: NASDAQ
+    sector: Tecnología
+    industry: Hardware de consumo, software y servicios
+    asset_class: renta_variable
+    currency: USD
+    listing_currency: USD
+    fiscal_year_end: "09-26"
+    fiscal_year_end_rule: último sábado de septiembre (años de 52/53 semanas)
+    xbrl_taxonomy: us-gaap
+    risk_level: 4
+    risk_basis: "Perfiles §5, nivel 4: acción individual de gran capitalización"
+  MSFT:
+    asset_type: stock
+    exchange: NASDAQ
+    sector: Tecnología
+    industry: Software y servicios en la nube
+    asset_class: renta_variable
+    currency: USD
+    listing_currency: USD
+    fiscal_year_end: "06-30"
+    fiscal_year_end_rule: 30 de junio
+    xbrl_taxonomy: us-gaap
+    risk_level: 4
+    risk_basis: "Perfiles §5, nivel 4: acción individual de gran capitalización"
+  NVDA:
+    asset_type: stock
+    exchange: NASDAQ
+    sector: Tecnología
+    industry: Semiconductores
+    asset_class: renta_variable
+    currency: USD
+    listing_currency: USD
+    fiscal_year_end: "01-25"
+    fiscal_year_end_rule: último domingo de enero (años de 52/53 semanas)
+    xbrl_taxonomy: us-gaap
+    risk_level: 5
+    risk_basis: >-
+      Perfiles §5, nivel 5: acción de semiconductores (sector concentrado, alta volatilidad); la política fija
+      nivel 5 para semiconductores con beta mayor a 1.5, y la beta vigente la verifica policy-engine
+  BAP:
+    asset_type: stock
+    exchange: NYSE
+    sector: Financiero
+    industry: Banca y seguros (Perú)
+    asset_class: renta_variable
+    currency: PEN
+    listing_currency: USD
+    fiscal_year_end: "12-31"
+    fiscal_year_end_rule: 31 de diciembre
+    xbrl_taxonomy: ifrs-full
+    risk_level: 4
+    risk_basis: "Perfiles §5, nivel 4: acción individual de gran capitalización (banca, Perú)"
+  AGG:
+    name: iShares Core U.S. Aggregate Bond ETF
+    asset_type: etf
+    sector: Renta fija
+    industry: Bonos agregados de EE. UU. (grado de inversión)
+    asset_class: renta_fija
+    currency: USD
+    listing_currency: USD
+    risk_level: 2
+    risk_basis: "Perfiles §5, nivel 2: ETF agregado de bonos de EE. UU. de grado de inversión"
+  IEF:
+    name: iShares 7-10 Year Treasury Bond ETF
+    asset_type: etf
+    sector: Renta fija
+    industry: Bonos del Tesoro de EE. UU. (7 a 10 años)
+    asset_class: renta_fija
+    currency: USD
+    listing_currency: USD
+    treasury_etf: true
+    risk_level: 2
+    risk_basis: "Perfiles §5, nivel 2: ETF de bonos del Tesoro"
+  TLT:
+    name: iShares 20+ Year Treasury Bond ETF
+    asset_type: etf
+    sector: Renta fija
+    industry: Bonos del Tesoro de EE. UU. (más de 20 años)
+    asset_class: renta_fija
+    currency: USD
+    listing_currency: USD
+    treasury_etf: true
+    risk_level: 2
+    risk_basis: "Perfiles §5, nivel 2: ETF de bonos del Tesoro (duración larga: más sensible a tasas)"
+  LQD:
+    name: iShares iBoxx $ Investment Grade Corporate Bond ETF
+    asset_type: etf
+    sector: Renta fija
+    industry: Bonos corporativos de grado de inversión
+    asset_class: renta_fija
+    currency: USD
+    listing_currency: USD
+    risk_level: 2
+    risk_basis: "Perfiles §5, nivel 2: ETF de bonos corporativos de grado de inversión"
+  IVV:
+    name: iShares Core S&P 500 ETF
+    asset_type: etf
+    sector: Renta variable
+    industry: Acciones de gran capitalización de EE. UU. (S&P 500)
+    asset_class: renta_variable
+    currency: USD
+    listing_currency: USD
+    broad_market: true
+    risk_level: 3
+    risk_basis: "Perfiles §5, nivel 3: ETF de renta variable amplia que replica el S&P 500"

@@ -93,7 +93,7 @@ def check_self_retrieval(index_id: str, manifest: dict) -> dict:
 
     in_index = set(manifest["documents"])
     items = [it for it in build_catalog() if it["doc_id"] in in_index]
-    retriever = Retriever(index_id, {"top_k": SELF_RETRIEVAL_TOP, "candidates": SELF_RETRIEVAL_TOP})
+    retriever = Retriever(index_id, {"top_k": SELF_RETRIEVAL_TOP, "candidates": SELF_RETRIEVAL_TOP}, tau=None)
     fails = []
     try:
         for it in items:

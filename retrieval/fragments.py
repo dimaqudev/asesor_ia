@@ -9,6 +9,9 @@ from dataclasses import dataclass
 
 from retrieval.pipeline import RetrievalResult
 
+DEGRADED_NOTICE = ("Búsqueda degradada (falló una etapa): la relevancia no está calibrada. "
+                   "Verifica que el fragmento responda la pregunta antes de citarlo.")
+
 
 @dataclass(frozen=True)
 class Fragment:
@@ -21,6 +24,7 @@ class Fragment:
     period_end: str | None    # filings only (policies and guides have no reporting period)
     url: str | None
     text: str
+    notice: str | None = None  # set when the search was degraded; meant for the agent
 
 
 def to_fragments(result: RetrievalResult) -> list[Fragment]:
@@ -30,5 +34,6 @@ def to_fragments(result: RetrievalResult) -> list[Fragment]:
         out.append(Fragment(
             cite=f"S{n}", chunk_id=c.chunk_id, doc_id=c.doc_id, title=c.meta.get("title") or c.doc_id,
             section=" › ".join(c.section_path), page=c.page, period_end=c.meta.get("period_end"),
-            url=c.meta.get("url"), text=c.text))
+            url=c.meta.get("url"), text=c.text,
+            notice=DEGRADED_NOTICE if result.degraded else None))
     return out

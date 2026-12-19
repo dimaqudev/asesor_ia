@@ -13,6 +13,7 @@ from retrieval.index import IndexView
 
 log = logging.getLogger(__name__)
 Ranked = list[tuple[int, float]]
+QUERY_CACHE = 1024   # query embeddings kept in memory: an agent often repeats a query within a conversation
 
 
 # ---------------------------------------------------------------- dense (Qdrant)
@@ -20,10 +21,12 @@ class DenseStage:
     def __init__(self, index: IndexView):
         self.index = index
         self.embedder = Embedder(index.manifest["embedding_model"])
+        # per instance, so it never outlives the model; failed calls raise and are not cached
+        self.embed_query = lru_cache(maxsize=QUERY_CACHE)(lambda q: self.embedder.embed_queries([q])[0])
 
     def search(self, query: str, n: int, qfilter: dict | None = None) -> Ranked:
         from qdrant_client import models
-        vec = self.embedder.embed_queries([query])[0]
+        vec = self.embed_query(query)
         flt = None
         if qfilter:
             flt = models.Filter(must=[

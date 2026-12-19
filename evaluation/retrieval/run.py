@@ -33,7 +33,7 @@ def run(exp_dir: Path, split: str, golden: str | None = None) -> dict:
     cfg = yaml.safe_load((exp_dir / "config.yaml").read_text(encoding="utf-8"))
     golden = golden or cfg["golden"]
     index_id = build_index(cfg["ingestion"])
-    retriever = Retriever(index_id, cfg.get("retrieval"))
+    retriever = Retriever(index_id, cfg.get("retrieval"), tau=None)   # τ is an output of this run, not an input
     cases = load_golden(str(ROOT / golden), split)
     by_doc = defaultdict(list)
     for c in retriever.index.chunks:
@@ -44,6 +44,8 @@ def run(exp_dir: Path, split: str, golden: str | None = None) -> dict:
     try:
         for case in cases:
             res = retriever.search(case.q)
+            if res.trace["errors"]:     # a degraded run would record BM25 scores as this experiment's results
+                raise RuntimeError(f"{case.id}: stage failure during evaluation: {res.trace['errors']}")
             cands = [id2chunk[i] for i in res.trace["candidates"]]
             m = score_case(case, res.hits, cands, by_doc) if case.answerable else {}
             rows.append({"id": case.id, "stratum": case.stratum, "lang": case.lang, "group": case.group,

@@ -86,7 +86,7 @@ def build_toy_index(tmp_path, monkeypatch) -> str:
 
 @pytest.fixture
 def retriever(tmp_path, monkeypatch):
-    r = Retriever(build_toy_index(tmp_path, monkeypatch), BOTH)
+    r = Retriever(build_toy_index(tmp_path, monkeypatch), BOTH, tau=None)
     yield r
     r.close()
 

@@ -287,12 +287,12 @@ Definition of Done: la misma de arriba.
 
 ### T26: Rutas, autenticación y errores ★ (M)
 **Criterios de aceptación:**
-- [ ] Cada código de error del spec tiene su test; doble aprobación simultánea: una ejecución y un 409.
+- [x] Cada código de error del spec tiene su test; doble aprobación simultánea: una ejecución y un 409.
 **Verificación:** `uv run pytest tests/api -q` · **Dependencias:** T25 · **Archivos:** `api/{main,schemas,errors}.py`, `pyproject.toml` (`fastapi`, `uvicorn`), `tests/api/`
 
 ### T27: Escenarios por HTTP y `openapi.json` versionado ★ (S)
 **Criterios de aceptación:**
-- [ ] Los 3 escenarios por HTTP en `dry_run`; `docs/openapi.json` igual al generado.
+- [x] Los 3 escenarios por HTTP en `dry_run`; `docs/openapi.json` igual al generado.
 **Verificación:** `uv run pytest tests/api -q` · **Dependencias:** T26 · **Archivos:** `docs/openapi.json`, `tests/api/test_scenarios.py`
 
 ### T28: Orden real en paper trading ★ (S) · requiere claves y mercado abierto
@@ -302,8 +302,8 @@ Definition of Done: la misma de arriba.
 
 ### T29: Página mínima ○ (S)
 **Criterios de aceptación:**
-- [ ] Conversar, ver citas y confirmar o rechazar una orden con cuenta regresiva; todo el contenido se inserta como texto.
-**Dependencias:** T27 · **Archivos:** `api/static/index.html`
+- [x] Conversar, ver citas y confirmar o rechazar una orden con cuenta regresiva; todo el contenido se inserta como texto.
+**Dependencias:** T27 · **Archivos:** `api/static/`, `knowledge/catalog.py` (incluye la administración de clientes y empresas)
 
 ### Checkpoint G: fin de la ola 2
 - [ ] Success criteria de los 3 specs marcados → spec del evaluador.

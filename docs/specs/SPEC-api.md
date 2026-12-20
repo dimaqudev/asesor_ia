@@ -21,6 +21,21 @@ Exponer el agente por HTTP con un contrato OpenAPI estable. La capa es delgada: 
 | `GET /v1/orders/{ticket_id}` | → orden, checks e historial de estados. Si está `accepted`, consulta a Alpaca y actualiza |
 | `GET /v1/traces/{trace_id}` | → turno y tools con entradas y salidas (requisito de log) |
 | `GET /v1/companies/{ticker}` · `POST /v1/search` | → ficha y fragmentos crudos, para depurar |
+| `GET /v1/sessions?client_id=` · `GET /v1/sessions/{id}` | → conversaciones anteriores · turnos y orden por confirmar, para que recargar la página no pierda nada |
+
+### Administración (agregado el 2026-12-20, a pedido)
+| Ruta | Entrada → salida |
+|---|---|
+| `GET /v1/clients` · `GET /v1/clients/{id}` | → lista · ficha con cartera, cuestionarios y órdenes |
+| `POST /v1/clients` | situación, cuestionario, efectivo y posiciones → `201`; el id `C###` lo asigna el servidor |
+| `PUT /v1/clients/{id}` | situación declarada. No incluye el perfil |
+| `POST /v1/clients/{id}/profiles` | `{score, questionnaire_date, no_loss_tolerance}` → nueva versión. El perfil sale del puntaje (Perfiles §3); nadie lo elige a mano |
+| `PUT /v1/clients/{id}/portfolio` | cartera completa + `version` leída. Si la cartera cambió entretanto (p. ej. se ejecutó una orden) → `409 conflict` |
+| `GET /v1/companies` · `PUT /v1/companies/{ticker}` | → catálogo · cambia sector, industria, nivel de riesgo y sustento en `config/assets.yaml` y reconstruye `knowledge.db`; si falla, deshace el cambio |
+
+- **Nada se borra:** quitar una posición la deja en cantidad 0 y los cuestionarios anteriores se conservan. No hay ruta para eliminar clientes.
+- **Agregar una empresa no es una edición:** requiere la ingesta (documentos, XBRL, índice).
+- **Sin roles:** quien tiene la clave también administra. La situación declarada y la cartera no guardan historial de ediciones; hacerlo exige cambiar el esquema de `ops.db`.
 
 `TurnResult` es el modelo de [SPEC-advisor-agent](SPEC-advisor-agent.md).
 
@@ -35,6 +50,8 @@ Formato único: `{"error": {"code", "message", "trace_id"?}}`, con `message` en 
 | 409 | `already_decided` · `session_busy` | aprobación ya resuelta · otro turno en curso en la misma sesión |
 | 410 | `approval_expired` | pasaron 5 minutos |
 | 422 | `validation_error` | cuerpo inválido; mensaje vacío o de más de 4,000 caracteres |
+| 409 · 503 | `conflict` · `rebuild_failed` | dato cambiado desde que se leyó · no se pudo reconstruir `knowledge.db` |
+| 500 | `internal_error` | error no previsto, sin detalles |
 | 502 / 504 | `model_error` · `turn_timeout` | falla del LLM · más de 90 s |
 
 Un rechazo de negocio (compra no idónea, límite superado) es un `200`: es una respuesta del agente, no un error.
@@ -46,8 +63,10 @@ Un rechazo de negocio (compra no idónea, límite superado) es un `200`: es una 
 - **Arranque:** abre el índice, las bases y la conexión MCP una sola vez. Si Alpaca falla, arranca degradado y lo dice en `/health`.
 - **Sin streaming:** no lo pide el reto y complica las aprobaciones.
 
-## Página mínima (recortable)
-Un solo HTML servido en `/`: elegir cliente, conversar, ver citas, y una tarjeta de orden con los checks, la cuenta regresiva y los botones **Confirmar** y **Rechazar**. No es requisito; hace legible el video. El contenido se inserta como texto, nunca como HTML. Se hace solo si la ola 3 ya está encaminada.
+## Página web
+*(Ampliada el 2026-12-20: chat, clientes y empresas. `uv run python -m api` la levanta con mercado y órdenes simulados; sin `ASESORIA_API_KEY` crea una clave para esa ejecución y la entrega en el enlace.)*
+
+Servida en `/`, sin dependencias ni compilación: elegir cliente, conversar, ver citas, y una tarjeta de orden con los checks, la cuenta regresiva y los botones **Confirmar** y **Rechazar**. El contenido se inserta como texto, nunca como HTML.
 
 ## Testing
 Con `TestClient` y un `Advisor` falso, sin red.
@@ -68,7 +87,7 @@ Con `TestClient` y un `Advisor` falso, sin red.
 
 ## Success criteria
 - [ ] `uv run uvicorn api.main:app` levanta y `/docs` permite completar los 3 escenarios.
-- [ ] Tests de contrato en verde y `openapi.json` versionado.
+- [x] Tests de contrato en verde y `openapi.json` versionado.
 
 ## Open questions
 - Ninguna.

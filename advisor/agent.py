@@ -39,7 +39,7 @@ from advisor.tools.knowledge import make_knowledge_tools
 from advisor.validator import DISCLAIMER, validate
 from common import tracing
 from common.hashing import stable_hash
-from common.paths import CONFIG
+from common.paths import CONFIG, DATA, INDEXES
 from knowledge.ops import OpsStore, from_iso
 
 log = logging.getLogger(__name__)
@@ -180,7 +180,7 @@ class Advisor:
                  model: str | None = None, prompt_path: Path = PROMPT_PATH, index_id: str | None = None,
                  kb_hash: str | None = None, usd_per_mtok: dict | None = None, max_tool_calls: int = MAX_TOOL_CALLS,
                  turn_budget_s: float = TURN_BUDGET_S, llm_retries: int = LLM_RETRIES):
-        self.store, self.repo, self.gateway = store, repo, gateway
+        self.store, self.repo, self.retriever, self.gateway = store, repo, retriever, gateway
         self.rules = rules or load_rules()
         self.order_mode = order_mode
         self.instructions = prompt_path.read_text(encoding="utf-8")
@@ -236,6 +236,10 @@ class Advisor:
 
     def pending_of(self, session_id: str) -> list[str]:
         return list(self._load(session_id).pending)
+
+    def pending_approvals(self, session_id: str) -> list[PendingApproval]:
+        """The orders waiting for the user, expired ones included, so a reloaded page can show its card again."""
+        return [self._pending_view(p.request) for p in self._load(session_id).pending.values()]
 
     # ---------------------------------------------------------------- public turns
     async def chat(self, session_id: str, message: str) -> TurnResult:
@@ -519,6 +523,18 @@ class Advisor:
 
 
 # ------------------------------------------------------------------------------------------------ production wiring
+def pick_kb(choice: str) -> str:
+    """"auto" -> "real" when knowledge.db and the adopted index are on disk, else "offline"."""
+    if choice != "auto":
+        return choice
+    try:
+        from retrieval.pipeline import load_runtime
+        built = (DATA / "knowledge.db").exists() and (INDEXES / str(load_runtime().get("index_id"))).exists()
+    except Exception:  # noqa: BLE001
+        built = False
+    return "real" if built else "offline"
+
+
 @contextlib.asynccontextmanager
 async def open_advisor(settings=None, store: OpsStore | None = None, *, market: str = "alpaca", kb: str = "real",
                        order_mode: str | None = None, chat_client: Any = None) -> AsyncIterator[Advisor]:

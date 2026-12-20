@@ -23,6 +23,9 @@ ORDER_TYPES = ("market", "limit")
 # means an order the policy engine never saw, so it is refused.
 ALLOWED_ARGS = {"symbol", "side", "qty", "type", "time_in_force", "limit_price", "client_order_id"}
 BENCHMARK = "IVV"
+# Alpaca order statuses: still working, and over without buying anything.
+WORKING = {"new", "accepted", "pending_new", "partially_filled", "accepted_for_bidding", "held"}
+DEAD = {"rejected", "canceled", "expired", "suspended", "stopped"}
 
 
 class OrderBlocked(ValueError):
@@ -188,3 +191,20 @@ async def revalidate(store: OpsStore, repo, gateway: MarketGateway, rules: Polic
     limit = ticket.est_price if ticket.type == "limit" else None
     ctx = await build_input(store, repo, gateway, ticket.client_id, ticket.ticker, int(ticket.qty), "order", limit)
     return evaluate_traced(ctx.input, rules)
+
+
+async def refresh(store: OpsStore, gateway: MarketGateway, ticket: Ticket) -> Ticket:
+    """Ask Alpaca about an order left `accepted` (sent with the market closed) and record its outcome. Any other
+    status is final or has no broker id to ask about. Raises MarketUnavailable or MarketError if Alpaca cannot say."""
+    if ticket.status != "accepted" or not ticket.alpaca_order_id:
+        return ticket
+    view = await gateway.order(ticket.alpaca_order_id)
+    status = view.status.lower()
+    if store.orders.get(ticket.ticket_id).status != "accepted":      # another request recorded it meanwhile
+        return store.orders.get(ticket.ticket_id)
+    if status == "filled":
+        store.orders.transition(ticket.ticket_id, "filled", actor="system")
+        store.clients.apply_fill(ticket.ticket_id, view.filled_avg_price or ticket.est_price)
+    elif status in DEAD:
+        store.orders.transition(ticket.ticket_id, "canceled", actor="system", error=f"Alpaca: {status}")
+    return store.orders.get(ticket.ticket_id)

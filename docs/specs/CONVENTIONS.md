@@ -9,6 +9,7 @@
 | API | `fastapi`, `uvicorn`, `pydantic-settings` | se agrega |
 | Datos | `qdrant-client` (embebido), `sqlite3` (stdlib), `numpy`, `pandas`, `pyyaml` | ya existe |
 | Ingesta | `httpx`, `beautifulsoup4`, `lxml`, `pypdf`, `fastembed` (respaldo local + rerank), `rank-bm25` | ya existe |
+| Trazas | `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http` (OTLP → LangSmith) | aprobado al pedir trazas en LangSmith |
 | Dev | `pytest`, `pytest-asyncio`, `respx` (simula HTTP, también el del SDK `openai`), `ruff` | se agrega |
 | Se quita | `mlflow` | se borra |
 
@@ -23,7 +24,9 @@ ALPACA_API_KEY=            ALPACA_SECRET_KEY=           ALPACA_PAPER_TRADE=true
 ALPACA_TOOLSETS=account,trading,stock-data,news,assets
 SEC_USER_AGENT="AsesorIA-research-bot <email>"           EMBED_THREADS=8
 ASESORIA_API_KEY=          ORDER_MODE=live_paper        # live_paper | dry_run
-ENABLE_SENSITIVE_DATA=false
+ENABLE_SENSITIVE_DATA=false  # true = prompts, args y respuestas en las trazas (redactados)
+LANGSMITH_API_KEY=         LANGSMITH_PROJECT=asesoria   LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com     # EU: https://eu.api.smith.langchain.com
 ```
 Las lee un único `common/settings.py` (pydantic-settings). Ningún módulo lee `os.environ` directamente, salvo el código heredado que se migre.
 
@@ -41,6 +44,8 @@ uv run python -m evaluation.retrieval.run <exp_dir> --split dev
 uv run python -m knowledge.build                      # → data/knowledge.db
 uv run python -m knowledge.ops init --seed            # → data/ops.db (no borra nada sin --reset)
 uv run python scripts/spike_alpaca.py                 # spike de MCP (manual)
+uv run python -m scripts.chat                         # chat de terminal (Alpaca falso + dry_run por defecto)
+uv run python -m scripts.simulate_advisor             # escenarios E1–E3, G1–G10
 uv run uvicorn api.main:app --reload                  # API (ola 2)
 ```
 

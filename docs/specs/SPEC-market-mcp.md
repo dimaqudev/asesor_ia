@@ -43,7 +43,10 @@ def make_alpaca_tool(settings: Settings) -> MCPStdioTool: ...
 
 ## Verificar al implementar (primera hora)
 - [ ] `MCPStdioTool` acepta `allowed_tools` y `env` en la versión instalada. Si no acepta `env`, se pasa el entorno del proceso padre.
-- [ ] Argumentos exactos de `place_stock_order` (`symbol`, `qty`, `side`, `type`, `time_in_force` y quizá `client_order_id`) y de `get_stock_bars`. Se registran en este spec.
+- [~] Argumentos exactos de `place_stock_order` y de `get_stock_bars`, leídos del código de `alpaca-mcp-server` 2.4.1 (falta confirmarlos con claves):
+  - `place_stock_order(symbol, side, qty: str?, notional: str?, type="market", time_in_force="day", limit_price: str?, stop_price?, trail_*?, extended_hours=False, client_order_id?, order_class?, take_profit_*?, stop_loss_*?, advanced_instructions?)`. Un timeout tras el envío devuelve `{"error": {"timeout": true, ...}}`: la orden puede existir.
+  - `get_stock_bars(symbols, timeframe="1Day", start?, end?, days=5, limit=1000, adjustment="raw", feed?, ...)`. El plan gratuito necesita `feed="iex"`.
+  - Toda salida va en `{"_alpaca_mcp_security": {...}, "data": <JSON de la API REST de Alpaca>}`; `get_news` lleva `risk: external_text`.
 - [ ] `uvx alpaca-mcp-server` corre en Windows (Git Bash y PowerShell).
 - [ ] Comportamiento con el mercado cerrado (estado `accepted`).
 

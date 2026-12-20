@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `advisor-agent` (depende de `retrieval`, `company-db`, `ops-store`, `policy-engine` y `market-mcp`) · ola 2 |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
-| Estado | Aprobado el 2026-12-19 |
+| Estado | Aprobado el 2026-12-19 · implementado (T20–T25) el 2026-12-20, falta la corrida con Claude y claves de Alpaca |
 
 ## Objective
 Un solo agente de Microsoft Agent Framework que decide por sí mismo cuándo usar la base documental, las tools locales o el mercado (MCP), y cuándo proponer una orden. Cada decisión queda registrada.
@@ -127,9 +127,24 @@ Sin red: LLM guionado (devuelve llamadas fijas) y Alpaca falso. Prueban el **có
 - [ ] Costo y latencia por turno registrados.
 
 ## Verificar al implementar
-- [ ] Argumentos reales de `place_stock_order` y formato de quote, barras y noticias (spike T3, **necesita claves de Alpaca**).
-- [ ] Que `MCPStdioTool.call_tool` sirva al gateway mientras el agente usa la misma conexión.
-- [ ] Que `get_stock_bars` se pueda ocultar al LLM y seguir disponible para el gateway.
+- [x] Argumentos de `place_stock_order` y formato de quote, barras y noticias: leídos del código de `alpaca-mcp-server` 2.4.1. `qty`, `limit_price` son strings; `client_order_id` existe; toda salida viene en `{"_alpaca_mcp_security": {...}, "data": <JSON de la API REST>}` y los errores en `{"error": {"message", "timeout"?}}`. **Falta confirmarlo contra Alpaca** (spike T3, necesita claves).
+- [ ] Que `MCPStdioTool.call_tool` sirva al gateway mientras el agente usa la misma conexión (T3).
+- [ ] Que `get_stock_bars` se pueda ocultar al LLM y seguir disponible para el gateway. Por ahora queda visible (está en la allowlist).
+
+## Decisiones tomadas al implementar (T20–T25)
+- **`client_order_id = ticket_id` es obligatorio.** `preparar_orden` devuelve los argumentos exactos de `place_stock_order`, con el ticket como `client_order_id`. Ata cada aprobación a un ticket y da idempotencia en Alpaca. MAF no deja cambiar argumentos después de aprobar, por eso no lo inyecta el guard.
+- **Precheck en `Advisor`, no en middleware.** MAF pausa antes del middleware: el `Advisor` revisa cada `function_approval_request` y rechaza solo (sin mostrarla) la que no tenga ticket vigente idéntico; el modelo recibe el motivo y puede corregir. Una orden a la vez.
+- **Citas:** las tools registran sus fuentes en `TurnContext.evidence` (`S#` documentos, `F#` cifras, `M#` mercado, `P#` política) y reciben ids únicos en la sesión. El registro se guarda con la sesión.
+- **Simulación:** `advisor/sim/` tiene el Alpaca falso, el LLM guionado, una base offline (catálogo real + políticas reales, sin cifras inventadas) y los escenarios E1–E3 y G1–G10 con sus chequeos. `scripts/simulate_advisor.py` los corre con el guion o con Claude.
+- **Costo:** `config/runtime.yaml` → `advisor.usd_per_mtok`. Sin ese dato, `turns.usd_estimate` queda vacío (los tokens sí se guardan).
 
 ## Open questions
 - Ninguna bloqueante. El contrato con Alpaca se confirma al tener las claves; hasta entonces se desarrolla contra un Alpaca falso.
+
+## Trazas (LangSmith) y chat de terminal
+- `common/tracing.py` exporta por OTLP a `{LANGSMITH_ENDPOINT}/otel/v1/traces` con las cabeceras `x-api-key` y `Langsmith-Project`. Sin `LANGSMITH_API_KEY` (o con `LANGSMITH_TRACING=false`) no exporta nada.
+- Árbol de spans: `turno`/`confirmación` → `invoke_agent asesoria` (MAF: llamadas al LLM) → `tool:<nombre>` → `execute_tool` → `gateway:<tool Alpaca>` · `policy.evaluate` · `retrieval`. Después `validate`, y `order.decision` cuando se confirma una orden.
+- Los errores siempre quedan: status ERROR, evento de excepción y `langsmith.metadata.error_code` (tool, broker, timeout, modelo, interno). El contenido (prompts, args, respuestas) solo viaja con `ENABLE_SENSITIVE_DATA=true`, redactado y truncado a 32k.
+- Metadatos para filtrar: `session_id`, `thread_id`, `client_id`, `turn`, `ops_trace_id` (el `trace_id` de ops.db y audit), `order_mode`, `prompt_hash`.
+- `scripts/chat.py` usa la misma ruta que la API (`open_advisor`), muestra la tarjeta de aprobación de la orden y, en cada turno, el trace id de ops y el de LangSmith.
+- Verificado contra un receptor OTLP local (path, cabeceras, spans y status). No verificado contra smith.langchain.com desde el entorno de desarrollo.

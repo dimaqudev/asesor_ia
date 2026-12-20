@@ -114,7 +114,7 @@ Todo va en el `.env`, que git ignora. Solo `ANTHROPIC_API_KEY` es necesaria para
 
 ## Base de conocimiento
 
-Los reportes y el índice de búsqueda no están en git. Para construirlos necesitas internet y unos 250 MB de disco, más el modelo de búsqueda, que se descarga la primera vez. No requiere claves de pago.
+Los reportes y el índice de búsqueda no están en git. Para construirlos necesitas internet y unos 150 MB de disco, más el modelo de búsqueda, que se descarga la primera vez. No requiere claves de pago.
 
 1. Identifícate ante la SEC. La descarga de documentos lee esta variable de la terminal, no del `.env`:
 
@@ -135,7 +135,7 @@ Los reportes y el índice de búsqueda no están en git. Para construirlos neces
    uv run python -m ingestion.pipeline experiments/EXP-007_corpus-v2/config.yaml
    ```
 
-   El último paso crea el índice de búsqueda y es el más lento: unos 15 minutos en una laptop, sin GPU.
+   El último paso crea el índice de búsqueda y es el más lento: entre 10 y 15 minutos en una laptop, sin GPU.
 
 3. Reinicia la página o el chat: detectan la base solos.
 

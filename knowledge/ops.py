@@ -72,6 +72,28 @@ class UnknownClient(KeyError):
     """No client with that client_id."""
 
 
+class InvalidClientData(ValueError):
+    """Client data the policies do not admit (message in Spanish)."""
+
+
+class PortfolioChanged(RuntimeError):
+    """The portfolio moved (an order was filled, or someone else edited it) since the caller read it."""
+
+
+# Client vocabulary (data/clients/clients.yaml) and the score bands of Perfiles §3; a test checks them against it.
+EXPERIENCE = ("ninguna", "basica", "intermedia", "avanzada")
+INCOME_SOURCES = ("salario", "independiente", "pension", "rentas")
+PROFILE_BANDS = (("conservador", 10, 22), ("moderado", 23, 36), ("agresivo", 37, 50))
+
+
+def profile_for(score: int, no_loss_tolerance: bool = False) -> str:
+    """Perfiles §3: the profile follows from the score; a client who tolerates no loss at all is conservador."""
+    for name, low, high in PROFILE_BANDS:
+        if low <= score <= high:
+            return "conservador" if no_loss_tolerance else name
+    raise InvalidClientData(f"el puntaje debe estar entre {PROFILE_BANDS[0][1]} y {PROFILE_BANDS[-1][2]}")
+
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -353,6 +375,12 @@ class OrdersRepo:
             " ORDER BY created_at, rowid", (client_id,)).fetchall()
         return [_ticket(r) for r in rows]
 
+    def by_client(self, client_id: str, limit: int = 50) -> list[Ticket]:
+        """The client's tickets in any status, newest first."""
+        rows = self.store.conn.execute("SELECT * FROM orders WHERE client_id = ? ORDER BY created_at DESC, rowid DESC"
+                                       " LIMIT ?", (client_id, limit)).fetchall()
+        return [_ticket(r) for r in rows]
+
     def events(self, ticket_id: str) -> list[dict]:
         """Audit trail of a ticket, oldest first."""
         rows = self.store.conn.execute(
@@ -398,7 +426,8 @@ class ClientsRepo:
     def positions(self, client_id: str) -> list[Position]:
         self._row(client_id)
         rows = self.store.conn.execute(
-            "SELECT ticker, qty, avg_cost FROM positions WHERE client_id = ? ORDER BY ticker", (client_id,)
+            "SELECT ticker, qty, avg_cost FROM positions WHERE client_id = ? AND qty > 0 ORDER BY ticker",
+            (client_id,)
         ).fetchall()
         return [Position(ticker=r["ticker"], qty=r["qty"], avg_cost=r["avg_cost"]) for r in rows]
 
@@ -406,6 +435,87 @@ class ClientsRepo:
         self._row(client_id)
         r = self.store.conn.execute("SELECT usd FROM cash WHERE client_id = ?", (client_id,)).fetchone()
         return float(r["usd"]) if r else 0.0
+
+    def profiles(self, client_id: str) -> list[Profile]:
+        """Every questionnaire of the client, newest first."""
+        self._row(client_id)
+        rows = self.store.conn.execute(
+            "SELECT * FROM client_profiles WHERE client_id = ? ORDER BY version DESC", (client_id,)).fetchall()
+        return [Profile(client_id=r["client_id"], profile=r["profile"], score=r["score"],
+                        questionnaire_date=r["questionnaire_date"], version=r["version"]) for r in rows]
+
+    # ------------------------------------------------------------ admin writes
+    def create(self, *, alias: str, age: int, experience: str, income_source: str, emergency_fund: bool,
+               horizon_years: float, score: int, questionnaire_date: date, no_loss_tolerance: bool = False,
+               cash_usd: float = 0.0, positions: Iterable[Position] = ()) -> Client:
+        """Register a client with the next free C### id, its first questionnaire, cash and positions."""
+        self._check_situation(experience, income_source)
+        self._check_date(questionnaire_date)
+        profile = profile_for(score, no_loss_tolerance)
+        with self.store.tx() as c:
+            used = [int(m[1]) for r in c.execute("SELECT client_id FROM clients")
+                    if (m := re.fullmatch(r"C(\d+)", r[0]))]
+            client_id = f"C{max(used, default=0) + 1:03d}"
+            c.execute("INSERT INTO clients VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (client_id, alias, age, experience, income_source, int(emergency_fund), horizon_years))
+            c.execute("INSERT INTO client_profiles VALUES (?, ?, ?, ?, 1)",
+                      (client_id, profile, score, questionnaire_date.isoformat()))
+            self._write_portfolio(c, client_id, cash_usd, positions)
+        return self.get(client_id)
+
+    def update(self, client_id: str, *, alias: str, age: int, experience: str, income_source: str,
+               emergency_fund: bool, horizon_years: float) -> Client:
+        """Replace the declared situation. The risk profile is not here: it only changes with a questionnaire."""
+        self._row(client_id)
+        self._check_situation(experience, income_source)
+        with self.store.tx() as c:
+            c.execute("UPDATE clients SET alias = ?, age = ?, experience = ?, income_source = ?, emergency_fund = ?,"
+                      " horizon_years = ? WHERE client_id = ?",
+                      (alias, age, experience, income_source, int(emergency_fund), horizon_years, client_id))
+        return self.get(client_id)
+
+    def add_profile(self, client_id: str, *, score: int, questionnaire_date: date,
+                    no_loss_tolerance: bool = False) -> Profile:
+        """Record a new questionnaire as the next version. Earlier ones stay: they justify earlier decisions."""
+        self._check_date(questionnaire_date)
+        profile = profile_for(score, no_loss_tolerance)
+        with self.store.tx() as c:
+            last = self.profile(client_id)
+            if last and questionnaire_date.isoformat() < last.questionnaire_date:
+                raise InvalidClientData(f"ya hay un cuestionario más reciente, del {last.questionnaire_date}")
+            c.execute("INSERT INTO client_profiles VALUES (?, ?, ?, ?, ?)",
+                      (client_id, profile, score, questionnaire_date.isoformat(), last.version + 1 if last else 1))
+        return self.profile(client_id)
+
+    def portfolio_version(self, client_id: str) -> str:
+        """Changes whenever cash or positions change, so a form opened before a fill cannot overwrite it."""
+        return stable_hash([self.cash(client_id), [[p.ticker, p.qty, p.avg_cost] for p in self.positions(client_id)]])
+
+    def set_portfolio(self, client_id: str, *, cash_usd: float, positions: Iterable[Position], expected: str) -> None:
+        """Replace cash and positions if they are still the ones the caller read (`expected`)."""
+        with self.store.tx() as c:
+            if self.portfolio_version(client_id) != expected:
+                raise PortfolioChanged(client_id)
+            c.execute("UPDATE positions SET qty = 0 WHERE client_id = ?", (client_id,))     # removed: kept at zero
+            self._write_portfolio(c, client_id, cash_usd, positions)
+
+    @staticmethod
+    def _write_portfolio(c: sqlite3.Connection, client_id: str, cash_usd: float,
+                         positions: Iterable[Position]) -> None:
+        for p in positions:
+            c.execute("INSERT INTO positions VALUES (?, ?, ?, ?) ON CONFLICT (client_id, ticker) DO UPDATE SET"
+                      " qty = excluded.qty, avg_cost = excluded.avg_cost", (client_id, p.ticker, p.qty, p.avg_cost))
+        c.execute("INSERT INTO cash VALUES (?, ?) ON CONFLICT (client_id) DO UPDATE SET usd = excluded.usd",
+                  (client_id, cash_usd))
+
+    @staticmethod
+    def _check_situation(experience: str, income_source: str) -> None:
+        if experience not in EXPERIENCE or income_source not in INCOME_SOURCES:
+            raise InvalidClientData("experiencia o fuente de ingresos fuera de los valores admitidos")
+
+    def _check_date(self, d: date) -> None:
+        if d > market_day(self.store.now()):
+            raise InvalidClientData("la fecha del cuestionario no puede ser futura")
 
     def apply_fill(self, ticket_id: str, price: float) -> bool:
         """Move a filled buy into the client's portfolio: position, average cost and cash, in one transaction.
@@ -638,6 +748,15 @@ class TurnsRepo:
     def by_session(self, session_id: str) -> list[Turn]:
         rows = self.store.conn.execute("SELECT * FROM turns WHERE session_id = ? ORDER BY turn, ts", (session_id,))
         return [self._turn(r) for r in rows]
+
+    def conversations(self, client_id: str | None = None, limit: int = 50) -> list[dict]:
+        """Sessions with at least one turn, the most recently used first, titled by their first message."""
+        rows = self.store.conn.execute(
+            "SELECT session_id, client_id, COUNT(*) AS turns, MAX(ts) AS last_ts,"
+            " (SELECT message FROM turns f WHERE f.session_id = t.session_id ORDER BY turn, ts LIMIT 1) AS title"
+            " FROM turns t WHERE ? IS NULL OR client_id = ? GROUP BY session_id, client_id"
+            " ORDER BY last_ts DESC LIMIT ?", (client_id, client_id, limit)).fetchall()
+        return [dict(r) for r in rows]
 
     def last_turn(self, session_id: str) -> int:
         r = self.store.conn.execute("SELECT MAX(turn) FROM turns WHERE session_id = ?", (session_id,)).fetchone()

@@ -46,7 +46,9 @@ uv run python -m knowledge.ops init --seed            # → data/ops.db (no borr
 uv run python scripts/spike_alpaca.py                 # spike de MCP (manual)
 uv run python -m scripts.chat                         # chat de terminal (Alpaca falso + dry_run por defecto)
 uv run python -m scripts.simulate_advisor             # escenarios E1–E3, G1–G10
-uv run uvicorn api.main:app --reload                  # API (ola 2)
+uv run python -m api                                  # página web y API local, mercado simulado
+uv run uvicorn api.main:app                           # API con Alpaca paper (requiere ASESORIA_API_KEY)
+uv run python -m scripts.export_openapi               # docs/openapi.json, al cambiar el contrato
 ```
 
 ## Project structure
@@ -56,7 +58,7 @@ ingestion/         download, parse, sections (clasificación), chunking, pipelin
 retrieval/         index, stages, query_filters, pipeline, fragments
 knowledge/         build, xbrl, repo (knowledge.db) · ops (ops.db) · schema_*.sql
 advisor/           (ola 2) agent, prompts/, tools/, policy/, mcp_alpaca.py, middleware.py
-api/               (ola 2) main.py
+api/               (ola 2) main, schemas, errors · static/ (página web)
 evaluation/        retrieval/ (lo actual, movido) · agent/ (ola 3)
 config/            corpus.yaml · runtime.yaml · assets.yaml · xbrl_metrics.yaml · etf_facts.yaml · policy_rules.yaml
 data/              raw/ parsed/ policies/ clients/ · knowledge.db · ops.db (los .db, gitignored)

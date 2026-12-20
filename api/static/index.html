@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsesorIA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2300463c'/%3E%3Cpath d='M7 22l6-7 5 4 7-10' fill='none' stroke='%23e6f5c8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="top">
+  <a class="brand" href="#/chat">AsesorIA</a>
+  <nav aria-label="Secciones">
+    <a href="#/chat" data-nav="chat">Chat</a>
+    <a href="#/clientes" data-nav="clientes">Clientes</a>
+    <a href="#/empresas" data-nav="empresas">Empresas</a>
+  </nav>
+  <p id="mode" class="mode" role="status"></p>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="login" aria-labelledby="login-title">
+  <form id="login-form" method="dialog">
+    <h2 id="login-title">Clave de acceso</h2>
+    <p>Abre el enlace que imprimió el servidor en la terminal, o pega aquí la clave (ASESORIA_API_KEY).</p>
+    <label for="login-key">Clave</label>
+    <input id="login-key" type="password" autocomplete="off" required>
+    <p id="login-error" class="error" role="alert" hidden></p>
+    <button class="primary">Entrar</button>
+  </form>
+</dialog>
+</body>
+</html>

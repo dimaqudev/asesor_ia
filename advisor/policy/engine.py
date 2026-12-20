@@ -113,6 +113,15 @@ def _add_months(d: date, months: int) -> date:
     return date(year, month0 + 1, min(d.day, calendar.monthrange(year, month0 + 1)[1]))
 
 
+def profile_expiry(profile: Profile, rules: PolicyRules) -> date:
+    """First day on which the questionnaire no longer allows purchases."""
+    return _add_months(date.fromisoformat(profile.questionnaire_date), rules.profile_max_age_months.value)
+
+
+def profile_in_force(profile: Profile, rules: PolicyRules, today: date) -> bool:
+    return date.fromisoformat(profile.questionnaire_date) <= today < profile_expiry(profile, rules)
+
+
 def _is_stock(a: Company) -> bool:
     return a.asset_type == "stock"
 
@@ -174,8 +183,8 @@ class _Evaluation:
             return Check(rule_id="profile_current", status="fail", source=rule.source,
                          detail="El cliente no tiene un perfil de riesgo registrado.")
         done = date.fromisoformat(p.questionnaire_date)
-        expires = _add_months(done, rule.value)
-        ok = done <= self.x.today < expires
+        expires = profile_expiry(p, self.r)
+        ok = profile_in_force(p, self.r, self.x.today)
         if ok:
             state = f"vence el {expires}."
         elif done > self.x.today:

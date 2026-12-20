@@ -20,9 +20,9 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from advisor.agent import Advisor, AdvisorError, TurnResult, open_advisor
+from advisor.agent import Advisor, AdvisorError, TurnResult, open_advisor, pick_kb
 from common import tracing
-from common.paths import ARTIFACTS, DATA, INDEXES
+from common.paths import ARTIFACTS
 from common.settings import get_settings
 from knowledge.ops import OpsStore, UnknownClient, from_iso, seed_clients
 
@@ -94,17 +94,6 @@ async def confirm(adv: Advisor, sid: str, r: TurnResult, project: str | None) ->
         tracing.flush()
         show(r, project)
     return r
-
-
-def pick_kb(choice: str) -> str:
-    if choice != "auto":
-        return choice
-    try:
-        from retrieval.pipeline import load_runtime
-        built = (DATA / "knowledge.db").exists() and (INDEXES / str(load_runtime().get("index_id"))).exists()
-    except Exception:  # noqa: BLE001
-        built = False
-    return "real" if built else "offline"
 
 
 async def main(argv: list[str] | None = None) -> int:

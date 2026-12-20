@@ -49,6 +49,9 @@ class OfflineRepo:
             raise UnknownTicker(t)
         return self.assets[t]
 
+    def companies(self) -> list[Company]:
+        return sorted(self.assets.values(), key=lambda c: (c.asset_type != "stock", c.ticker))
+
     def _offline(self, ticker: str, what: str):
         self.company(ticker)
         raise NoData(what, "simulación offline", "knowledge.db no está construida en este modo")

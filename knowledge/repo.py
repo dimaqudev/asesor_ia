@@ -238,6 +238,12 @@ class KnowledgeRepo:
         with self._db() as con:
             return self._company(con, ticker)
 
+    def companies(self) -> list[Company]:
+        """The whole catalog, stocks first."""
+        with self._db() as con:
+            return [self._company(con, r[0]) for r in con.execute(
+                "SELECT ticker FROM companies ORDER BY asset_type DESC, ticker").fetchall()]
+
     def fundamentales(self, ticker: str, metricas: Sequence[str], periodo: Periodo = "anual",
                       n: int = 4) -> FactTable:
         with self._db() as con:

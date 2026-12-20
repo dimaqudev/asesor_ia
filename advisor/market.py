@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from advisor.tools.trend import Bar
+from common import tracing
 
 Caller = Callable[[str, dict], Awaitable[Any]]           # (tool name, arguments) -> raw MCP result
 OnCall = Callable[[str, dict, Any, float, str | None], None]  # (tool, args, parsed result, ms, error)
@@ -140,25 +141,30 @@ class MarketGateway:
             self._open_until = self.clock() + COOLDOWN
 
     async def _invoke(self, tool: str, args: dict, *, count_failure: bool = True) -> Any:
-        if not self.available:
-            raise MarketUnavailable("datos de mercado no disponibles")
-        t0, error, result = time.perf_counter(), None, None
-        try:
-            raw = await asyncio.wait_for(self._call(tool, args), self.timeout_s)
-            result = payload(raw)
-            self._failures, self._open_until = 0, None
-            return result
-        except MarketError as e:
-            error = f"MarketError: {e}"
-            raise
-        except Exception as e:  # noqa: BLE001 - transport: process gone, timeout, broken pipe
-            error = f"{type(e).__name__}: {e}"
-            if count_failure:
-                self._failed()
-            raise MarketUnavailable("datos de mercado no disponibles") from e
-        finally:
-            if self.on_call:
-                self.on_call(f"gateway.{tool}", args, result, round((time.perf_counter() - t0) * 1000, 1), error)
+        with tracing.span(f"gateway:{tool}", "tool", inputs=args, breaker_open=not self.available) as sp:
+            if not self.available:
+                sp.fail("breaker abierto: datos de mercado no disponibles", code="market_unavailable")
+                raise MarketUnavailable("datos de mercado no disponibles")
+            t0, error, result = time.perf_counter(), None, None
+            try:
+                raw = await asyncio.wait_for(self._call(tool, args), self.timeout_s)
+                result = payload(raw)
+                self._failures, self._open_until = 0, None
+                sp.outputs(result)
+                return result
+            except MarketError as e:
+                error = f"MarketError: {e}"
+                sp.fail(error, e, code="market_timeout" if e.timeout else "market_error")
+                raise
+            except Exception as e:  # noqa: BLE001 - transport: process gone, timeout, broken pipe
+                error = f"{type(e).__name__}: {e}"
+                if count_failure:
+                    self._failed()
+                sp.fail(error, e, code="market_unavailable")
+                raise MarketUnavailable("datos de mercado no disponibles") from e
+            finally:
+                if self.on_call:
+                    self.on_call(f"gateway.{tool}", args, result, round((time.perf_counter() - t0) * 1000, 1), error)
 
     async def bars(self, ticker: str, days: int = 400) -> list[Bar]:
         """Daily closes, oldest first, about `days` calendar days back."""

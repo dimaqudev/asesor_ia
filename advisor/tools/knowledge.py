@@ -13,6 +13,7 @@ from pydantic import Field
 
 from advisor.context import current
 from advisor.errors import tool_error
+from common import tracing
 from knowledge.repo import DatabaseMissing, InvalidArgument, InvalidMetric, NoData, RepoError, UnknownTicker
 from retrieval.fragments import DEGRADED_NOTICE, to_fragments
 from retrieval.query_filters import Filters
@@ -62,11 +63,24 @@ def make_knowledge_tools(repo, retriever) -> list[FunctionTool]:
         if ticker or tipo_doc or seccion or solo_ultimo:
             filters = Filters(ticker=ticker.upper() if ticker else None, doc_type=tipo_doc, section_kind=seccion,
                               latest=solo_ultimo)
-        try:
-            result = retriever.search(consulta, consulta_en, filters)
-        except Exception as e:  # noqa: BLE001 - the index is local; any failure is reported, not raised
-            ctx.degraded.add("documents")
-            return tool_error("search_unavailable", f"La búsqueda documental falló: {type(e).__name__}")
+        with tracing.span("retrieval", "retriever",
+                           inputs={"query": consulta, "query_en": consulta_en,
+                                   "filters": filters.__dict__ if filters else None}) as sp:
+            try:
+                result = retriever.search(consulta, consulta_en, filters)
+            except Exception as e:  # noqa: BLE001 - the index is local; any failure is reported, not raised
+                ctx.degraded.add("documents")
+                sp.fail(f"{type(e).__name__}: {e}", e, code="search_unavailable")
+                return tool_error("search_unavailable", f"La búsqueda documental falló: {type(e).__name__}")
+            rt = result.trace or {}
+            sp.set(confidence=result.confidence if result.hits else None, abstain=result.abstain,
+                   degraded=result.degraded, hits=len(result.hits), stage_errors=rt.get("errors") or None,
+                   latency_ms=rt.get("latency_ms"))
+            sp.outputs({"documents": [{"page_content": h.chunk.text[:1500],
+                                       "metadata": {"chunk_id": h.chunk.chunk_id, "doc_id": h.chunk.doc_id,
+                                                    "score": h.score, "rank": h.rank}} for h in result.hits]})
+            if rt.get("errors"):
+                sp.fail("etapa de búsqueda degradada: " + "; ".join(rt["errors"]), code="search_degraded")
         if result.degraded:
             ctx.degraded.add("documents")
         if result.abstain or not result.hits:

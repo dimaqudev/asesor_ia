@@ -46,7 +46,13 @@ class Settings(BaseSettings):
     # API and runtime
     asesoria_api_key: SecretStr | None = None
     order_mode: Literal["live_paper", "dry_run"] = "live_paper"
-    enable_sensitive_data: bool = False
+    enable_sensitive_data: bool = False   # traces carry prompts, tool arguments and outputs (secrets still redacted)
+
+    # Tracing to LangSmith (OpenTelemetry). On when LANGSMITH_API_KEY is set, unless LANGSMITH_TRACING=false.
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "asesoria"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"   # EU: https://eu.api.smith.langchain.com
+    langsmith_tracing: bool = True
 
     def require(self, field: str) -> str:
         """Return a configured value (secrets unwrapped) or raise a message that names the variable."""

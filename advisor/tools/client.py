@@ -14,8 +14,8 @@ from pydantic import Field
 from advisor.context import current
 from advisor.errors import tool_error
 from advisor.market import MarketError, MarketGateway, MarketUnavailable
-from advisor.orders import BENCHMARK, build_input
-from advisor.policy import PolicyRules, SuitabilityResult, evaluate
+from advisor.orders import BENCHMARK, build_input, evaluate_traced
+from advisor.policy import PolicyRules, SuitabilityResult
 from advisor.tools.calculator import CalcError, Operation, calculate
 from advisor.tools.knowledge import Ticker, repo_error
 from advisor.tools.trend import TrendError, analyze
@@ -98,7 +98,7 @@ def make_client_tools(store: OpsStore, repo, gateway: MarketGateway, rules: Poli
             if monto_usd and pc.input.price_usd:
                 qty = max(1, math.floor(monto_usd / pc.input.price_usd))
                 pc.input = pc.input.model_copy(update={"qty": qty})
-            r = evaluate(pc.input, rules)
+            r = evaluate_traced(pc.input, rules)
         except RepoError as e:
             return repo_error(e)
         if pc.notes:
@@ -129,7 +129,7 @@ def make_client_tools(store: OpsStore, repo, gateway: MarketGateway, rules: Poli
         try:
             pc = await build_input(store, repo, gateway, ctx.client_id, ticker.upper(), cantidad, "order",
                                    precio_limite)
-            r = evaluate(pc.input, rules)
+            r = evaluate_traced(pc.input, rules)
         except RepoError as e:
             return repo_error(e)
         if pc.notes:

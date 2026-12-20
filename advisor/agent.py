@@ -36,6 +36,7 @@ from advisor.policy import PolicyRules, load_rules
 from advisor.tools.client import make_client_tools
 from advisor.tools.knowledge import make_knowledge_tools
 from advisor.validator import DISCLAIMER, validate
+from common import tracing
 from common.hashing import stable_hash
 from common.paths import CONFIG
 from knowledge.ops import OpsStore, from_iso
@@ -94,6 +95,7 @@ class TurnResult(BaseModel):
     order: OrderView | None = None
     degraded: list[str] = []
     warnings: list[str] = []
+    otel_trace_id: str | None = None          # the turn's trace in LangSmith (None when tracing is off)
 
 
 class AdvisorError(Exception):
@@ -195,7 +197,7 @@ class Advisor:
         tools = [*make_knowledge_tools(repo, retriever), *make_client_tools(store, repo, gateway, self.rules),
                  *market]
         self.agent = Agent(client=chat_client, name="asesoria", instructions=self.instructions, tools=tools,
-                           middleware=[Audit(store), Limits(), Untrusted(), OrderGuard(store, order_mode)])
+                           middleware=[Untrusted(), Audit(store), Limits(), OrderGuard(store, order_mode)])
         self._sessions: dict[str, _Session] = {}
 
     # ---------------------------------------------------------------- sessions
@@ -286,6 +288,14 @@ class Advisor:
     async def _decision(self, p: _Pending, approved: bool) -> Message:
         """Runs inside the turn context: record the user's decision on the ticket and build the approval response.
         Expiry and suitability are checked again before an approval is let through."""
+        with tracing.span("order.decision", "chain", inputs={"approved": approved}, ticket_id=p.ticket_id) as sp:
+            msg = await self._decide_ticket(p, approved)
+            t = self.store.orders.get(p.ticket_id)
+            sp.set(approved=approved, ticket_status=t.status, ticket_error=t.error)
+            sp.outputs({"ticket_status": t.status, "error": t.error})
+            return msg
+
+    async def _decide_ticket(self, p: _Pending, approved: bool) -> Message:
         orders, ticket = self.store.orders, self.store.orders.get(p.ticket_id)
         if not approved:
             if ticket.status == "proposed":
@@ -341,6 +351,8 @@ class Advisor:
                 except OrderBlocked as e:
                     reason = str(e)
             if reason:
+                tracing.current().span.add_event("order_auto_rejected", {"tool": call.name, "reason": reason,
+                                                                         "arguments": json.dumps(args, default=str)})
                 rejected.append(req.to_function_approval_response(False))
                 reasons.append(reason)
                 ctx.blocked_orders.append(reason)
@@ -366,6 +378,21 @@ class Advisor:
 
     async def _turn(self, sess: _Session, log_message: str, prepare: Callable[[], Awaitable[Message]],
                     decision_ticket: str | None = None) -> TurnResult:
+        """One turn = one LangSmith trace, grouped by session (thread) and with the ops.db trace_id as metadata."""
+        name = "confirmación" if decision_ticket else "turno"
+        with tracing.span(name, "chain", inputs={"message": log_message}, tags=[sess.client_id],
+                          session_id=sess.session_id, thread_id=sess.session_id, client_id=sess.client_id,
+                          turn=sess.turn + 1, model=self.model, prompt_hash=self.prompt_hash,
+                          order_mode=self.order_mode) as sp:
+            result = await self._run_turn(sess, log_message, prepare, decision_ticket, sp)
+            sp.set(ops_trace_id=result.trace_id, kind=result.kind, degraded=",".join(result.degraded) or None,
+                   warnings=result.warnings or None, ticket_id=result.pending.ticket_id if result.pending else None,
+                   order_status=result.order.status if result.order else None)
+            sp.outputs(result.model_dump(mode="json", exclude={"otel_trace_id"}))
+            return result
+
+    async def _run_turn(self, sess: _Session, log_message: str, prepare: Callable[[], Awaitable[Message]],
+                        decision_ticket: str | None, sp: tracing.Traced) -> TurnResult:
         ctx = TurnContext(trace_id=uuid.uuid4().hex, session_id=sess.session_id, client_id=sess.client_id,
                           turn=sess.turn + 1, evidence=sess.evidence, max_calls=self.max_tool_calls,
                           budget_s=self.turn_budget_s)
@@ -383,18 +410,23 @@ class Advisor:
                 try:
                     resp = await asyncio.wait_for(self.agent.run(message, session=sess.maf), self.turn_budget_s)
                     break
-                except TimeoutError:
+                except TimeoutError as e:
                     error = "turn_timeout"
+                    sp.fail(f"el turno superó {self.turn_budget_s:g} s", e, code="turn_timeout")
                     break
                 except Exception as e:  # noqa: BLE001 - LLM or framework failure
                     order_ran = ORDER_TOOL in ctx.tools_used
                     if attempt < self.llm_retries and _retryable(e) and not order_ran:
                         log.warning("LLM call failed (%s), retrying", type(e).__name__)
+                        sp.span.add_event("llm_retry", {"attempt": attempt + 1,
+                                                        "error": f"{type(e).__name__}: {e}"[:500]})
+                        sp.span.record_exception(e)
                         sess.maf = AgentSession.from_dict(snapshot)
                         await asyncio.sleep(0.5 * (attempt + 1))
                         continue
                     log.exception("turn failed")
                     error = f"model_error: {type(e).__name__}"
+                    sp.fail(f"{type(e).__name__}: {e}", e, code="model_error")
                     break
             if resp is not None:
                 i, o = _usage(resp)
@@ -416,11 +448,13 @@ class Advisor:
                     req = keep[0]
                     pending = self._pending_view(req)
                     sess.pending[req.id] = _Pending(req, pending.ticket_id, pending.expires_at)
-        except TimeoutError:
+        except TimeoutError as e:
             error = "turn_timeout"
+            sp.fail(f"el turno superó {self.turn_budget_s:g} s", e, code="turn_timeout")
         except Exception as e:  # noqa: BLE001 - never leak a stack trace to the user
             log.exception("turn failed")
             error = f"internal_error: {type(e).__name__}"
+            sp.fail(f"{type(e).__name__}: {e}", e, code="internal_error")
         finally:
             reset_current(token)
 
@@ -433,7 +467,11 @@ class Advisor:
         else:
             if pending and not text.strip():
                 text = f"Preparé la orden: {pending.summary}. Confírmala o recházala en la interfaz."
-            v = validate(text, ctx)
+            with tracing.span("validate", "chain", inputs={"reply": text}) as vs:
+                v = validate(text, ctx)
+                vs.set(warnings=v.warnings or None, insufficient=v.insufficient,
+                       citations=",".join(c["id"] for c in v.citations) or None)
+                vs.outputs({"reply": v.reply})
             v_reply, citations, warnings = v.reply, v.citations, v.warnings
             kind = ("pending_approval" if pending else "order_result" if ctx.order or decision_ticket
                     else "insufficient_evidence" if v.insufficient else "answer")
@@ -444,6 +482,8 @@ class Advisor:
         if self.usd_per_mtok:
             usd = round(tokens_in / 1e6 * float(self.usd_per_mtok.get("input", 0))
                         + tokens_out / 1e6 * float(self.usd_per_mtok.get("output", 0)), 6)
+        sp.usage(tokens_in, tokens_out)
+        sp.set(ms=ms, usd_estimate=usd, tool_calls=len(ctx.tools_used), tools=",".join(ctx.tools_used) or None)
         sess.turn = ctx.turn
         self._save(sess)
         self.store.turns.add(trace_id=ctx.trace_id, session_id=sess.session_id, turn=ctx.turn,
@@ -453,7 +493,7 @@ class Advisor:
                              output_tokens=tokens_out, ms=ms, usd_estimate=usd, warnings=warnings)
         return TurnResult(trace_id=ctx.trace_id, kind=kind, reply=v_reply,
                           citations=[Citation(**c) for c in citations], pending=pending, order=order,
-                          degraded=sorted(ctx.degraded), warnings=warnings)
+                          degraded=sorted(ctx.degraded), warnings=warnings, otel_trace_id=tracing.current_trace_id())
 
     def _order_view(self, ctx: TurnContext, decision_ticket: str | None) -> OrderView | None:
         if ctx.order:
@@ -471,42 +511,61 @@ class Advisor:
 
 # ------------------------------------------------------------------------------------------------ production wiring
 @contextlib.asynccontextmanager
-async def open_advisor(settings=None, store: OpsStore | None = None) -> AsyncIterator[Advisor]:
-    """The real advisor: Claude, Alpaca MCP (paper), knowledge.db, the adopted retrieval index and ops.db.
-    If Alpaca does not start, the advisor runs degraded: documents and figures only, orders disabled."""
+async def open_advisor(settings=None, store: OpsStore | None = None, *, market: str = "alpaca", kb: str = "real",
+                       order_mode: str | None = None, chat_client: Any = None) -> AsyncIterator[Advisor]:
+    """The advisor wired to its dependencies.
+
+    market  "alpaca": the Alpaca MCP server (paper); if it does not start, the advisor runs degraded (documents and
+            figures only, orders disabled). "fake": advisor/sim/fake_alpaca, no keys.
+    kb      "real": knowledge.db and the adopted retrieval index. "offline": catalog + policies (advisor/sim).
+    """
     from agent_framework_anthropic import AnthropicClient
 
-    from advisor.mcp_alpaca import make_alpaca_tool
     from common.settings import get_settings
-    from knowledge.repo import KnowledgeRepo
-    from retrieval.pipeline import Retriever, load_runtime
+    from retrieval.pipeline import load_runtime
 
     s = settings or get_settings()
-    client = AnthropicClient(model=s.anthropic_chat_model, api_key=s.require("anthropic_api_key"))
-    repo, retriever = KnowledgeRepo(), Retriever.from_runtime()
+    client = chat_client or AnthropicClient(model=s.anthropic_chat_model, api_key=s.require("anthropic_api_key"))
+    if kb == "real":
+        from knowledge.repo import KnowledgeRepo
+        from retrieval.pipeline import Retriever
+        repo, retriever = KnowledgeRepo(), Retriever.from_runtime()
+        index_id = load_runtime().get("index_id")
+    else:
+        from advisor.sim.offline import OfflineRepo, OfflineRetriever
+        repo, retriever, index_id = OfflineRepo(), OfflineRetriever(), "offline"
     own_store = store is None
     store = store or OpsStore()
     kb_hash = None
-    with contextlib.suppress(Exception):
-        import sqlite3
+    if kb == "real":
+        with contextlib.suppress(Exception):
+            import sqlite3
 
-        from knowledge.build import KNOWLEDGE_DB
-        con = sqlite3.connect(f"{KNOWLEDGE_DB.resolve().as_uri()}?mode=ro", uri=True)
-        kb_hash = con.execute("SELECT build_hash FROM meta").fetchone()[0]
-        con.close()
+            from knowledge.build import KNOWLEDGE_DB
+            con = sqlite3.connect(f"{KNOWLEDGE_DB.resolve().as_uri()}?mode=ro", uri=True)
+            kb_hash = con.execute("SELECT build_hash FROM meta").fetchone()[0]
+            con.close()
     async with contextlib.AsyncExitStack() as stack:
-        alpaca = None
-        try:
-            alpaca = await stack.enter_async_context(make_alpaca_tool(s))
-        except Exception as e:  # noqa: BLE001 - degraded mode, reported in /health and in every turn
-            log.warning("Alpaca MCP did not start, running without market data: %s", type(e).__name__)
-        gateway = MarketGateway((lambda name, args: alpaca.call_tool(name, **args)) if alpaca else None)
+        if market == "fake":
+            from advisor.sim.fake_alpaca import FakeAlpaca
+            fake = FakeAlpaca(today=store.now().date())
+            gateway, market_tools = MarketGateway(fake.call, clock=store.clock), fake.tools()
+        else:
+            from advisor.mcp_alpaca import make_alpaca_tool
+            alpaca = None
+            try:
+                alpaca = await stack.enter_async_context(make_alpaca_tool(s))
+            except Exception as e:  # noqa: BLE001 - degraded mode, reported in every turn
+                log.warning("Alpaca MCP did not start, running without market data: %s", type(e).__name__)
+            gateway = MarketGateway((lambda name, args: alpaca.call_tool(name, **args)) if alpaca else None,
+                                    clock=store.clock)
+            market_tools = [alpaca] if alpaca else []
         try:
             yield Advisor(chat_client=client, store=store, repo=repo, retriever=retriever, gateway=gateway,
-                          market_tools=[alpaca] if alpaca else [], order_mode=s.order_mode,
-                          model=s.anthropic_chat_model, index_id=load_runtime().get("index_id"), kb_hash=kb_hash)
+                          market_tools=market_tools, order_mode=order_mode or s.order_mode,
+                          model=getattr(client, "model_id", None) or s.anthropic_chat_model, index_id=index_id,
+                          kb_hash=kb_hash)
         finally:
             retriever.close()
             if own_store:
                 store.close()
-

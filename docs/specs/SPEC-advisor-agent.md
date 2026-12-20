@@ -140,3 +140,11 @@ Sin red: LLM guionado (devuelve llamadas fijas) y Alpaca falso. Prueban el **có
 
 ## Open questions
 - Ninguna bloqueante. El contrato con Alpaca se confirma al tener las claves; hasta entonces se desarrolla contra un Alpaca falso.
+
+## Trazas (LangSmith) y chat de terminal
+- `common/tracing.py` exporta por OTLP a `{LANGSMITH_ENDPOINT}/otel/v1/traces` con las cabeceras `x-api-key` y `Langsmith-Project`. Sin `LANGSMITH_API_KEY` (o con `LANGSMITH_TRACING=false`) no exporta nada.
+- Árbol de spans: `turno`/`confirmación` → `invoke_agent asesoria` (MAF: llamadas al LLM) → `tool:<nombre>` → `execute_tool` → `gateway:<tool Alpaca>` · `policy.evaluate` · `retrieval`. Después `validate`, y `order.decision` cuando se confirma una orden.
+- Los errores siempre quedan: status ERROR, evento de excepción y `langsmith.metadata.error_code` (tool, broker, timeout, modelo, interno). El contenido (prompts, args, respuestas) solo viaja con `ENABLE_SENSITIVE_DATA=true`, redactado y truncado a 32k.
+- Metadatos para filtrar: `session_id`, `thread_id`, `client_id`, `turn`, `ops_trace_id` (el `trace_id` de ops.db y audit), `order_mode`, `prompt_hash`.
+- `scripts/chat.py` usa la misma ruta que la API (`open_advisor`), muestra la tarjeta de aprobación de la orden y, en cada turno, el trace id de ops y el de LangSmith.
+- Verificado contra un receptor OTLP local (path, cabeceras, spans y status). No verificado contra smith.langchain.com desde el entorno de desarrollo.

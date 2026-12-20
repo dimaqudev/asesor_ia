@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from advisor.market import MarketError, MarketGateway, MarketUnavailable, Quote
 from advisor.policy import Commitment, Holding, PolicyInput, PolicyRules, SuitabilityResult, evaluate
 from advisor.tools.trend import beta as compute_beta
+from common import tracing
 from knowledge.ops import OpsStore, Ticket, market_day
 
 ORDER_TYPES = ("market", "limit")
@@ -102,6 +103,23 @@ def guard(store: OpsStore, session_id: str, args: dict) -> Ticket:
     return ticket
 
 
+def evaluate_traced(x: PolicyInput, rules: PolicyRules) -> SuitabilityResult:
+    """The policy engine, as a `policy.evaluate` span: inputs, verdict, failing rules and the maximum."""
+    with tracing.span("policy.evaluate", "chain", ticker=x.asset.ticker, purpose=x.purpose, qty=x.qty) as sp:
+        sp.inputs({"client_id": x.client.client_id, "profile": x.profile.profile if x.profile else None,
+                   "ticker": x.asset.ticker, "qty": x.qty, "price_usd": x.price_usd, "beta": x.beta,
+                   "cash_usd": x.cash_usd, "buying_power_usd": x.buying_power_usd, "purpose": x.purpose,
+                   "holdings": [(h.asset.ticker, h.qty, h.price, h.price_source) for h in x.holdings],
+                   "committed": [(c.asset.ticker, c.amount_usd) for c in x.committed],
+                   "bought_today": [(c.asset.ticker, c.amount_usd) for c in x.bought_today]})
+        r = evaluate(x, rules)
+        failed = [c.rule_id for c in r.checks if c.status in ("fail", "not_evaluated", "review")]
+        sp.set(verdict=r.verdict, failed_rules=",".join(failed) or None, max_qty=r.max_qty,
+               binding_rule=r.binding_rule, rules_version=r.rules_version)
+        sp.outputs(r.model_dump(mode="json"))
+        return r
+
+
 @dataclass
 class PolicyContext:
     input: PolicyInput
@@ -169,4 +187,4 @@ async def revalidate(store: OpsStore, repo, gateway: MarketGateway, rules: Polic
     """Suitability of a ticket again, with current prices and the orders sent since it was proposed."""
     limit = ticket.est_price if ticket.type == "limit" else None
     ctx = await build_input(store, repo, gateway, ticket.client_id, ticket.ticker, int(ticket.qty), "order", limit)
-    return evaluate(ctx.input, rules)
+    return evaluate_traced(ctx.input, rules)

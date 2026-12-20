@@ -3,7 +3,7 @@ model (SPEC-advisor-agent, Testing). It runs through the real FunctionInvocation
 approval flow behave exactly as with Claude.
 
 A step is one of:
-  "texto"                         final answer
+  "texto"                         final answer (Cut("texto"): stopped by the output token limit)
   ("tool", {args})                one tool call
   [("tool", {args}), ...]         parallel tool calls
   callable(messages) -> step      decides from what the tools returned (e.g. copy the ticket of preparar_orden)
@@ -30,6 +30,10 @@ class ScriptExhausted(AssertionError):
     """The agent asked the model for more than the script has."""
 
 
+class Cut(str):
+    """A text step the model could not finish: it hit its output token limit."""
+
+
 class ScriptedChatClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient):
     OTEL_PROVIDER_NAME = "scripted"
 
@@ -37,6 +41,7 @@ class ScriptedChatClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatC
         super().__init__(**kwargs)
         self.steps: list[Step] = list(steps)
         self.requests: list[list[Message]] = []
+        self.options: list[dict] = []
         self.model_id = "scripted"
         self._calls = 0
 
@@ -45,17 +50,19 @@ class ScriptedChatClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatC
 
     async def _inner_get_response(self, *, messages, stream, options, **kwargs):  # noqa: ARG002
         self.requests.append(list(messages))
+        self.options.append(dict(options or {}))
         if not self.steps:
             raise ScriptExhausted("the script has no more steps")
         step = self.steps.pop(0)
         while callable(step):
             step = step(list(messages))
         return ChatResponse(messages=[Message(role="assistant", contents=self._contents(step))],
+                            finish_reason="length" if isinstance(step, Cut) else None,
                             usage_details={"input_token_count": 100, "output_token_count": 20})
 
     def _contents(self, step: Step) -> list[Content]:
         if isinstance(step, str):
-            return [Content.from_text(step)]
+            return [Content.from_text(str(step))]
         calls = [step] if isinstance(step, tuple) else list(step)
         out = []
         for name, args in calls:

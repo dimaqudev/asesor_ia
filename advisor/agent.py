@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -46,10 +47,13 @@ log = logging.getLogger(__name__)
 PROMPT_PATH = Path(__file__).with_name("prompts") / "advisor_v1.md"
 MAX_TOOL_CALLS = 12
 TURN_BUDGET_S = 90.0
+MAX_OUTPUT_TOKENS = 4096          # per model call; the Anthropic client's own default (1024) cuts long answers
 LLM_RETRIES = 2
 RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 ORDER_TOOL = "place_stock_order"
 SYSTEM_NOTE = "[sistema] "
+CUT_NOTE = ("La respuesta se cortó porque llegó a su longitud máxima. Escribe «continúa» o haz una pregunta más "
+            "acotada.")
 
 Kind = Literal["answer", "insufficient_evidence", "pending_approval", "order_result", "error"]
 
@@ -197,6 +201,7 @@ class Advisor:
         tools = [*make_knowledge_tools(repo, retriever), *make_client_tools(store, repo, gateway, self.rules),
                  *market]
         self.agent = Agent(client=chat_client, name="asesoria", instructions=self.instructions, tools=tools,
+                           default_options={"max_tokens": MAX_OUTPUT_TOKENS},
                            middleware=[Untrusted(), Audit(store), Limits(), OrderGuard(store, order_mode)])
         self._sessions: dict[str, _Session] = {}
 
@@ -444,6 +449,10 @@ class Advisor:
                 else:
                     keep = []
                 text = resp.text or ""
+                if resp.finish_reason == "length":
+                    # the user must know the answer is incomplete; a list marker left alone is noise
+                    text = f"{re.sub(r'\n[ \t]*(?:[-*•]|\d+[.)])[ \t]*$', '', text.rstrip())}\n\n{CUT_NOTE}".strip()
+                    ctx.warnings.append("respuesta cortada por el límite de tokens de salida")
                 if keep:
                     req = keep[0]
                     pending = self._pending_view(req)

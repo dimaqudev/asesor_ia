@@ -78,7 +78,7 @@ LLM → place_stock_order → MAF pausa → ¿hay ticket vigente con el mismo s�
 | `Evidence` | numera las citas. Dos búsquedas devolverían cada una su propio `S1`, así que asigna ids **únicos en toda la sesión** |
 | `Untrusted` | envuelve fragmentos, noticias y salidas MCP en `<datos_externos>` y neutraliza etiquetas de cierre incrustadas |
 | `OrderGuard` | lo descrito arriba |
-| Límites | 12 llamadas a tools y 90 s por turno. Al superarlos, responde con lo que tiene o con un error claro |
+| Límites | 12 llamadas a tools y 90 s por turno. Al superarlos, responde con lo que tiene o con un error claro. 4096 tokens de salida por llamada al modelo: si una respuesta se corta, lo dice al usuario y queda en `warnings` |
 
 ## Respuesta y prompt
 - `advisor/prompts/advisor_v1.md`: rol, enrutamiento (número → tools de empresa; explicación → RAG; hoy → mercado; orden → `preparar_orden`), límites, conductas prohibidas (Idoneidad §5) y trato de los datos externos. Su hash va en cada traza.

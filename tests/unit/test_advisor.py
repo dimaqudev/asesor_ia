@@ -4,9 +4,10 @@ import json
 
 import pytest
 
-from advisor.agent import UnknownSession
+from advisor.agent import CUT_NOTE, MAX_OUTPUT_TOKENS, UnknownSession
 from advisor.middleware import neutralise, wrap_untrusted
 from advisor.sim.fake_alpaca import FakeAlpaca
+from advisor.sim.scripted import Cut
 from advisor.validator import DISCLAIMER, NO_INFO
 from knowledge.ops import UnknownClient
 from tests.agent_support import FakeClock, alpaca_orders, make_advisor, make_store
@@ -66,6 +67,17 @@ async def test_citation_ids_are_unique_across_searches_and_survive_a_restart(sto
     texts = [c.text for m in llm2.requests[0] for c in m.contents if c.type == "text"]
     assert "límite por orden" in texts and "clientes vulnerables" in texts
     assert [t.turn for t in store.turns.by_session(sid)] == [1, 2, 3]
+
+
+async def test_a_cut_answer_says_so(store):
+    adv, llm, _ = make_advisor(store, [Cut("Reglas:\n- horizonte\n-"), "Sigo: fondo de emergencia."])
+    sid = adv.open_session("C002")
+    r = await adv.chat(sid, "¿Qué reglas cumple?")
+    assert r.reply == f"Reglas:\n- horizonte\n\n{CUT_NOTE}\n\n{DISCLAIMER}"
+    assert r.kind == "answer" and any("cortada" in w for w in r.warnings)
+    r = await adv.chat(sid, "continúa")
+    assert CUT_NOTE not in r.reply and r.warnings == []
+    assert [o["max_tokens"] for o in llm.options] == [MAX_OUTPUT_TOKENS] * 2
 
 
 async def test_unknown_session_and_client(store):

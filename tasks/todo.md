@@ -249,36 +249,36 @@ Definition of Done: la misma de arriba.
 
 ### T20: Calculadora y tendencia ★ (S)
 **Criterios de aceptación:**
-- [ ] Las 7 operaciones y `analizar_tendencia` (retornos, SMA, volatilidad, beta contra IVV) coinciden con valores calculados a mano; entradas inválidas devuelven `ToolError`.
+- [x] Las 7 operaciones y `analizar_tendencia` (retornos, SMA, volatilidad, beta contra IVV) coinciden con valores calculados a mano; entradas inválidas devuelven `ToolError`.
 **Verificación:** `uv run pytest tests/unit/test_calculator.py tests/unit/test_trend.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/tools/{calculator,trend}.py`, tests
 
 ### T21: `MarketGateway` y Alpaca falso ★ (M)
 **Criterios de aceptación:**
-- [ ] Un solo módulo interpreta quotes, barras, cuenta y órdenes; usa ask y, si no hay, el último cierre, con su fecha.
-- [ ] El falso simula: ejecutada, aceptada, error, tiempo agotado y caída total.
+- [x] Un solo módulo interpreta quotes, barras, cuenta y órdenes; usa ask y, si no hay, el último cierre, con su fecha. Formato tomado del código de `alpaca-mcp-server` 2.4.1 (JSON de la API REST dentro de un sobre `_alpaca_mcp_security`/`data`); falta confirmarlo con claves (T3).
+- [x] El falso simula: ejecutada, aceptada, error, tiempo agotado y caída total. Vive en `advisor/sim/fake_alpaca.py` (no en `tests/fakes/`): lo usan también el simulador y el evaluador.
 **Verificación:** `uv run pytest tests/unit/test_market_gateway.py -q` · **Dependencias:** ninguna · **Archivos:** `advisor/market.py`, `tests/fakes/alpaca.py`, tests
 
 ### T22: Tabla `turns` y middleware `Audit`, `Evidence`, `Untrusted` y límites ★ (M)
 **Criterios de aceptación:**
-- [ ] Cada tool queda en `tool_calls`; los ids de cita son únicos en la sesión; `</datos_externos>` incrustado queda neutralizado; tope de 12 llamadas.
+- [x] Cada tool queda en `tool_calls`; los ids de cita son únicos en la sesión; `</datos_externos>` incrustado queda neutralizado; tope de 12 llamadas. La numeración de citas la hacen las tools con `TurnContext.evidence` (no un middleware que re-parsea texto).
 **Verificación:** `uv run pytest tests/unit/test_middleware.py -q` · **Dependencias:** T21 · **Archivos:** `knowledge/{ops.py,schema_ops.sql}`, `advisor/middleware.py`, tests
 
 ### T23: Tools de conocimiento, empresa y cliente ★ (M)
 **Criterios de aceptación:**
-- [ ] Ninguna tool acepta `client_id`; sin evidencia no se devuelven fragmentos; los errores son `ToolError`.
+- [x] Ninguna tool acepta `client_id`; sin evidencia no se devuelven fragmentos; los errores son `ToolError`.
 **Verificación:** `uv run pytest tests/unit/test_tools.py -q` · **Dependencias:** T19 a T22 · **Archivos:** `advisor/tools/{knowledge,client}.py`, tests
 
 ### T24: Flujo de órdenes ★ (M)
 **Criterios de aceptación:**
-- [ ] Sin ticket vigente e idéntico: 0 llamadas a Alpaca y 0 aprobaciones mostradas.
-- [ ] 4:59 ejecuta y 5:01 vence; se revalida al aprobar; sin reintentos; doble aprobación ejecuta una vez.
+- [x] Sin ticket vigente e idéntico: 0 llamadas a Alpaca y 0 aprobaciones mostradas. `client_order_id = ticket_id` es obligatorio: ata la aprobación al ticket.
+- [x] 4:59 ejecuta y 5:01 vence; se revalida al aprobar; sin reintentos; doble aprobación ejecuta una vez.
 **Verificación:** `uv run pytest tests/unit/test_order_flow.py -q` · **Dependencias:** T23 · **Archivos:** `advisor/orders.py`, `advisor/middleware.py`, tests
 
 ### T25: `Advisor`, prompt, validador y sesiones ★ (M)
 **Criterios de aceptación:**
-- [ ] Con LLM guionado: citas inventadas eliminadas, frase exacta sin evidencia, disclaimer siempre, sesión recuperada tras reinicio.
-- [ ] Con Claude real y Alpaca falso en `dry_run`: los 3 escenarios, con traza guardada.
-**Verificación:** `uv run pytest tests/unit/test_advisor.py -q` · script manual · **Dependencias:** T24 · **Archivos:** `advisor/{agent,validator}.py`, `advisor/prompts/advisor_v1.md`, tests
+- [x] Con LLM guionado: citas inventadas eliminadas, frase exacta sin evidencia, disclaimer siempre, sesión recuperada tras reinicio.
+- [ ] Con Claude real y Alpaca falso en `dry_run`: los 3 escenarios, con traza guardada. Listo para correr: `uv run python -m scripts.simulate_advisor --llm claude` (necesita `ANTHROPIC_API_KEY`). Con LLM guionado: 13/13 escenarios (E1–E3, G1–G10).
+**Verificación:** `uv run pytest tests/unit/test_advisor.py tests/unit/test_agent_parts.py -q` · `uv run python -m scripts.simulate_advisor` · **Dependencias:** T24 · **Archivos:** `advisor/{agent,validator}.py`, `advisor/prompts/advisor_v1.md`, tests
 
 ### Checkpoint F
 - [ ] Los 3 escenarios con Claude real. Costo y latencia por turno registrados.

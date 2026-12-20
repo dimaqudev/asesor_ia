@@ -202,6 +202,7 @@ class OpsStore:
         self.news = NewsRepo(self)
         self.tool_calls = ToolCallsRepo(self)
         self.sessions = SessionsRepo(self)
+        self.turns = TurnsRepo(self)
 
     def _apply_schema(self) -> None:
         # executescript commits on its own, so it runs outside `tx`; every statement is IF NOT EXISTS.
@@ -305,6 +306,21 @@ class OrdersRepo:
                       " VALUES (?, ?, ?, ?, ?, ?)",
                       (ticket_id, current, to, actor, to_iso(now),
                        json.dumps(fields, ensure_ascii=False, default=str) if fields else None))
+        return self.get(ticket_id)
+
+    def annotate(self, ticket_id: str, error: str) -> Ticket:
+        """Record an error on a ticket without changing its status: an order sent whose outcome is unknown stays
+        `submitted` (it may exist at the broker), but the reason must be visible. Logged as a same-status event."""
+        now = self.store.now()
+        with self.store.tx() as c:
+            row = c.execute("SELECT status FROM orders WHERE ticket_id = ?", (ticket_id,)).fetchone()
+            if row is None:
+                raise UnknownTicket(ticket_id)
+            c.execute("UPDATE orders SET error = ?, updated_at = ? WHERE ticket_id = ?",
+                      (error, to_iso(now), ticket_id))
+            c.execute("INSERT INTO order_events (ticket_id, from_status, to_status, actor, at, fields_json)"
+                      " VALUES (?, ?, ?, 'system', ?, ?)",
+                      (ticket_id, row["status"], row["status"], to_iso(now), json.dumps({"error": error})))
         return self.get(ticket_id)
 
     def valid_ticket(self, session_id: str, symbol: str, qty: float, now: datetime | None = None) -> Ticket | None:
@@ -564,6 +580,70 @@ class SessionsRepo:
         return json.loads(r[0]) if r else None
 
 
+@dataclass(frozen=True)
+class Turn:
+    trace_id: str
+    session_id: str
+    turn: int
+    client_id: str | None
+    message: str
+    reply: str
+    kind: str
+    citations: list
+    model: str | None
+    prompt_hash: str | None
+    index_id: str | None
+    kb_hash: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    ms: float | None
+    usd_estimate: float | None
+    warnings: list
+    ts: str
+
+
+class TurnsRepo:
+    """One row per agent turn: question, validated answer, model, prompt hash, knowledge versions, tokens and cost."""
+
+    COLUMNS = ("trace_id", "session_id", "turn", "client_id", "message", "reply", "kind", "citations_json", "model",
+               "prompt_hash", "index_id", "kb_hash", "input_tokens", "output_tokens", "ms", "usd_estimate",
+               "warnings_json", "ts")
+
+    def __init__(self, store: OpsStore):
+        self.store = store
+
+    def add(self, *, trace_id: str, session_id: str, turn: int, client_id: str | None, message: str, reply: str,
+            kind: str, citations: list | None = None, model: str | None = None, prompt_hash: str | None = None,
+            index_id: str | None = None, kb_hash: str | None = None, input_tokens: int | None = None,
+            output_tokens: int | None = None, ms: float | None = None, usd_estimate: float | None = None,
+            warnings: list | None = None) -> None:
+        values = (trace_id, session_id, turn, client_id, message, reply, kind,
+                  json.dumps(redact(citations or []), ensure_ascii=False, default=str), model, prompt_hash, index_id,
+                  kb_hash, input_tokens, output_tokens, ms, usd_estimate,
+                  json.dumps(warnings or [], ensure_ascii=False, default=str), to_iso(self.store.now()))
+        with self.store.tx() as c:
+            c.execute(f"INSERT INTO turns ({', '.join(self.COLUMNS)}) VALUES ({', '.join('?' * len(values))})",
+                      values)
+
+    def _turn(self, r: sqlite3.Row) -> Turn:
+        d = dict(r)
+        return Turn(**{k: d[k] for k in self.COLUMNS if not k.endswith("_json")},
+                    citations=json.loads(d["citations_json"] or "[]"),
+                    warnings=json.loads(d["warnings_json"] or "[]"))
+
+    def get(self, trace_id: str) -> Turn | None:
+        r = self.store.conn.execute("SELECT * FROM turns WHERE trace_id = ?", (trace_id,)).fetchone()
+        return self._turn(r) if r else None
+
+    def by_session(self, session_id: str) -> list[Turn]:
+        rows = self.store.conn.execute("SELECT * FROM turns WHERE session_id = ? ORDER BY turn, ts", (session_id,))
+        return [self._turn(r) for r in rows]
+
+    def last_turn(self, session_id: str) -> int:
+        r = self.store.conn.execute("SELECT MAX(turn) FROM turns WHERE session_id = ?", (session_id,)).fetchone()
+        return int(r[0] or 0)
+
+
 # --- fixtures and CLI -------------------------------------------------------------------------------------------
 
 CLIENTS_YAML = DATA / "clients" / "clients.yaml"
@@ -615,7 +695,7 @@ def reset_db(path: Path, clock: Clock = utc_now) -> Path | None:
 
 def counts(store: OpsStore) -> dict[str, int]:
     tables = ("clients", "client_profiles", "positions", "cash", "orders", "market_snapshots", "news",
-              "tool_calls", "sessions")
+              "tool_calls", "sessions", "turns")
     return {t: store.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
 
 

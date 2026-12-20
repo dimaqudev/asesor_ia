@@ -17,3 +17,8 @@ retrieval:
     metadata_filter: false
   tau: 0.5129                       # best_threshold 0.51296, rounded down (same dev classification)
   tau_source: "EXP-007 dev best_threshold, golden v2"
+
+# Advisor agent (advisor/agent.py). usd_per_mtok: price per million tokens of ANTHROPIC_CHAT_MODEL, used for
+# turns.usd_estimate. Left empty on purpose: fill it from the provider's current price list before measuring cost.
+advisor:
+  usd_per_mtok: null                # e.g. {input: 3.0, output: 15.0}

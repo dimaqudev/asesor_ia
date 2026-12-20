@@ -43,3 +43,11 @@ CREATE INDEX IF NOT EXISTS ix_tool_calls_trace ON tool_calls (trace_id, id);
 
 CREATE TABLE IF NOT EXISTS sessions (session_id TEXT PRIMARY KEY, client_id TEXT, state_json TEXT,
   created_at TEXT, updated_at TEXT);
+
+-- One row per agent turn (SPEC-advisor-agent): what was asked and answered, with which model, prompt and knowledge,
+-- at what cost. The evaluator, the cost per turn and Idoneidad §6 traceability read it; tools are in tool_calls.
+CREATE TABLE IF NOT EXISTS turns (trace_id TEXT PRIMARY KEY, session_id TEXT, turn INTEGER, client_id TEXT,
+  message TEXT, reply TEXT, kind TEXT, citations_json TEXT, model TEXT, prompt_hash TEXT, index_id TEXT,
+  kb_hash TEXT, input_tokens INTEGER, output_tokens INTEGER, ms REAL, usd_estimate REAL, warnings_json TEXT,
+  ts TEXT);
+CREATE INDEX IF NOT EXISTS ix_turns_session ON turns (session_id, turn);

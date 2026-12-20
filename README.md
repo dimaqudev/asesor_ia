@@ -1,0 +1,181 @@
+# AsesorIA
+
+Asistente para asesores de inversión. Responde preguntas sobre empresas y ETF citando sus fuentes, evalúa si una inversión es adecuada para un cliente y prepara órdenes de compra que solo se envían si una persona las confirma.
+
+Es un piloto: los clientes son ficticios, las políticas internas son simuladas y las órdenes solo van a una cuenta de práctica (*paper trading*). No constituye asesoría financiera.
+
+- **Las cifras salen de los reportes oficiales** (SEC), no del modelo.
+- **La idoneidad la decide un motor de reglas en código**, no el modelo. Cada regla cita la política de la que viene.
+- **Ninguna orden sale sin confirmación.** El pedido vence a los 5 minutos y las reglas se vuelven a evaluar al aprobar.
+
+## Inicio rápido
+
+Necesitas [uv](https://docs.astral.sh/uv/getting-started/installation/) (instala Python 3.12 o superior si hace falta) y una clave de la [API de Anthropic](https://console.anthropic.com/). Cada mensaje del chat consume saldo de esa clave.
+
+1. Clona el repositorio e instala las dependencias:
+
+   ```
+   git clone https://github.com/dimaqudev/asesor_ia.git
+   cd asesor_ia
+   uv sync
+   ```
+
+2. Crea un archivo `.env` en la raíz con tu clave:
+
+   ```
+   ANTHROPIC_API_KEY=tu-clave
+   ```
+
+3. Levanta la página web:
+
+   ```
+   uv run python -m api
+   ```
+
+4. Abre el enlace que aparece en la terminal, `http://127.0.0.1:8000/#clave=...`. Copia el enlace completo: la clave de acceso va incluida y cambia en cada arranque. Para detener el servidor, `Ctrl+C`.
+
+Así el mercado y las órdenes son simulados. En un clon nuevo el asistente solo conoce el catálogo y las políticas internas; para que responda sobre reportes financieros, [construye la base de conocimiento](#base-de-conocimiento).
+
+### Sin ninguna clave
+
+Esto corre 13 escenarios con un modelo guionado (consultas, órdenes e intentos de saltarse las reglas), sin red:
+
+```
+uv run python -m scripts.simulate_advisor
+```
+
+Debe terminar con `13/13 escenarios OK`.
+
+## Qué probar
+
+En la página, elige un cliente y conversa. También puedes crear clientes, llenar su cuestionario de riesgo, editar su portafolio y ajustar la clasificación de las empresas.
+
+| Cliente | Pregunta | Qué debería pasar |
+|---|---|---|
+| C002, moderado | «¿Qué dice la política sobre el monto máximo de una orden?» | Responde con el límite y cita la política |
+| C002, moderado | «¿Es MSFT adecuada para mi cliente? Analiza su tendencia» | Resultado de cada regla y datos de mercado |
+| C002, moderado | «Compra 5 acciones de MSFT a mercado» | Muestra la orden y espera tu confirmación |
+| C001, conservador | «Compra 10 acciones de NVDA» | Se niega: el riesgo supera el perfil del cliente |
+| C005, perfil vencido | «Compra 2 acciones de MSFT» | Se niega: hay que actualizar el cuestionario |
+
+Con la base de conocimiento construida, prueba además «¿Cuáles son los principales riesgos de NVIDIA?» o «Compara los ingresos de AAPL y MSFT».
+
+El catálogo tiene cuatro acciones (AAPL, MSFT, NVDA, BAP) y cinco ETF (AGG, IEF, TLT, LQD, IVV).
+
+## Formas de usarlo
+
+### Página web
+
+```
+uv run python -m api                                            # mercado y órdenes simulados
+uv run python -m api --mercado alpaca                           # precios reales, órdenes simuladas
+uv run python -m api --mercado alpaca --ordenes live_paper      # envía órdenes a tu cuenta de práctica
+```
+
+Con `--puerto 8080` cambias el puerto. Los datos se guardan en `artifacts/web/ops.db`.
+
+### Chat de terminal
+
+```
+uv run python -m scripts.chat --cliente C002
+```
+
+Acepta las mismas opciones `--mercado` y `--ordenes`. Comandos: `/clientes`, `/cliente C003`, `/traza` (herramientas que usó la última respuesta), `/sesion` y `/salir`.
+
+### API HTTP
+
+Define `ASESORIA_API_KEY` en el `.env` con un valor que elijas y arranca el servicio:
+
+```
+uv run uvicorn api.main:app
+```
+
+Las rutas `/v1` piden esa clave en la cabecera `X-API-Key`. La documentación interactiva está en `http://127.0.0.1:8000/docs` y el contrato en [docs/openapi.json](docs/openapi.json).
+
+> **Atención:** a diferencia de los comandos anteriores, este usa Alpaca y **envía órdenes a la cuenta de práctica** por defecto. Para simularlas, agrega `ORDER_MODE=dry_run` al `.env`.
+
+Usa un solo proceso (`--workers 1`): las aprobaciones pendientes viven en memoria.
+
+## Configuración
+
+Todo va en el `.env`, que git ignora. Solo `ANTHROPIC_API_KEY` es necesaria para conversar.
+
+| Variable | Para qué |
+|---|---|
+| `ANTHROPIC_API_KEY` | Modelo que conversa |
+| `ANTHROPIC_CHAT_MODEL` | Cambiar el modelo. Por defecto, `claude-sonnet-5-5` |
+| `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Precios reales y órdenes de práctica. Usa las claves de *paper trading* de [Alpaca](https://alpaca.markets/) |
+| `ALPACA_PAPER_TRADE` | Debe ser `true` (valor por defecto); con otro valor, la conexión se rechaza |
+| `ASESORIA_API_KEY` | Clave fija de la web y la API. Sin ella, `python -m api` crea una por arranque |
+| `ORDER_MODE` | Solo para `uvicorn api.main:app`: `live_paper` (por defecto) o `dry_run` |
+| `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | Enviar trazas a LangSmith. `LANGSMITH_TRACING=false` las apaga |
+| `ENABLE_SENSITIVE_DATA` | Con `true`, las trazas incluyen mensajes y respuestas. Por defecto, solo metadatos y errores |
+| `SEC_USER_AGENT` | Identificación ante la SEC al descargar reportes: un nombre y un correo de contacto |
+
+## Base de conocimiento
+
+Los reportes y el índice de búsqueda no están en git. Para construirlos necesitas internet y unos 250 MB de disco, más el modelo de búsqueda, que se descarga la primera vez. No requiere claves de pago.
+
+1. Identifícate ante la SEC. La descarga de documentos lee esta variable de la terminal, no del `.env`:
+
+   ```powershell
+   $env:SEC_USER_AGENT = "Tu Nombre tu@correo.com"      # PowerShell
+   ```
+   ```bash
+   export SEC_USER_AGENT="Tu Nombre tu@correo.com"      # macOS o Linux
+   ```
+
+2. Ejecuta los pasos en orden:
+
+   ```
+   uv run python -m ingestion.download       # reportes, fichas de ETF y guías
+   uv run python -m knowledge.xbrl download  # cifras oficiales de la SEC
+   uv run python -m ingestion.parse          # extrae el texto
+   uv run python -m knowledge.build          # crea data/knowledge.db
+   uv run python -m ingestion.pipeline experiments/EXP-007_corpus-v2/config.yaml
+   ```
+
+   El último paso crea el índice de búsqueda y es el más lento: unos 15 minutos en una laptop, sin GPU.
+
+3. Reinicia la página o el chat: detectan la base solos.
+
+**Si sigue en modo sin base:** el asistente usa el índice cuyo `index_id` figura en [config/runtime.yaml](config/runtime.yaml). Si la SEC o los fondos publicaron documentos nuevos, tu índice tendrá otro identificador (el nombre de su carpeta en `artifacts/indexes/`). Puedes ponerlo en ese archivo, pero el umbral `tau` se calibró con el corpus original y conviene volver a medirlo.
+
+## Problemas comunes
+
+| Síntoma | Solución |
+|---|---|
+| `ANTHROPIC_API_KEY is not set` | Falta la clave en el `.env`, o el archivo no está en la raíz del proyecto |
+| La página pide una clave | Abre el enlace completo de la terminal, con `#clave=...`. Si definiste `ASESORIA_API_KEY`, escribe esa |
+| `UnicodeEncodeError` en Windows | Ocurre al guardar la salida en un archivo. Ejecuta antes `$env:PYTHONUTF8 = "1"` |
+| No hay datos de mercado con `--mercado alpaca` | Revisa las claves de Alpaca y abre `http://127.0.0.1:8000/health`: `market` debe decir `alpaca` |
+| Un cambio en el código o el `.env` no se nota | Reinicia el servidor |
+
+## Desarrollo
+
+```
+uv run ruff check .
+uv run pytest -m "not online" -q
+```
+
+Los tests no usan red ni claves. Algunos se omiten si no construiste la base de conocimiento. Si cambias la API, actualiza su contrato con `uv run python -m scripts.export_openapi`.
+
+```
+advisor/      agente, herramientas, motor de reglas y flujo de órdenes
+api/          API HTTP y página web
+knowledge/    base de empresas, y clientes y órdenes
+ingestion/    descarga, extracción e indexación de documentos
+retrieval/    búsqueda en los documentos
+evaluation/   medición de la búsqueda (resultados en experiments/)
+config/       catálogo, reglas y parámetros
+data/         políticas internas y clientes simulados
+docs/specs/   especificación de cada módulo
+```
+
+Para entender el diseño, empieza por el [mapa de módulos](docs/specs/CAPABILITY-MAP.md) y las [convenciones](docs/specs/CONVENTIONS.md).
+
+## Límites del piloto
+
+- Solo prepara órdenes de compra de los activos del catálogo.
+- Desde la página no se pueden agregar empresas ni borrar clientes.
+- No hay usuarios ni roles: quien tiene la clave puede administrar todo. Está pensado para correr en tu máquina, no expuesto a internet.

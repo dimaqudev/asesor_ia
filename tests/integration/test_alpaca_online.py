@@ -25,5 +25,5 @@ async def test_clock_and_quote_respond():
     _skip_without_keys()
     async with make_alpaca_tool() as alpaca:
         clock = await alpaca.call_tool("get_clock")
-        quote = await alpaca.call_tool("get_stock_latest_quote", symbol="AAPL")
+        quote = await alpaca.call_tool("get_stock_latest_quote", symbols="AAPL")
     assert clock and quote

@@ -61,7 +61,7 @@ class Settings(BaseSettings):
         """Return a configured value (secrets unwrapped) or raise a message that names the variable."""
         value = getattr(self, field)
         if value is None or value == "":
-            raise MissingSetting(f"{field.upper()} is not set; add it to .env (see .env.example)")
+            raise MissingSetting(f"{field.upper()} is not set; add it to .env (see README.md)")
         return value.get_secret_value() if isinstance(value, SecretStr) else value
 
 

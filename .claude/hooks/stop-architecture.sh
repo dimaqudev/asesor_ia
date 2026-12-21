@@ -25,7 +25,7 @@ run "Lint y complejidad por función (ruff)" uv run --quiet ruff check . --outpu
 run "Capas (import-linter)" uv run --quiet lint-imports --no-cache
 run "Tipos (basedpyright)" uv run --quiet basedpyright
 run "Complejidad global (xenon)" uv run --quiet xenon --max-absolute D --max-modules C --max-average A \
-  advisor api common knowledge ops rag scripts
+  advisor api common evaluator knowledge ops rag scripts
 
 if [ $fail -ne 0 ]; then
   printf 'Chequeos de arquitectura/calidad fallaron. Corrige el código (no edites umbrales, contratos ni baselines, ni regeneres el baseline de tipos con --writebaseline); si la regla no tiene sentido aquí, explícaselo al usuario.\n%s' "$report" >&2

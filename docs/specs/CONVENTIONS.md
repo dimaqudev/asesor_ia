@@ -36,7 +36,7 @@ uv sync                                               # instala (incluye el grup
 uv run ruff check .                                   # estilo, imports y complejidad por función
 uv run lint-imports                                   # capas entre paquetes ([tool.importlinter])
 uv run basedpyright                                   # tipos; solo fallan los errores nuevos
-uv run xenon --max-absolute D --max-modules C --max-average A advisor api common knowledge ops rag scripts
+uv run xenon --max-absolute D --max-modules C --max-average A advisor api common evaluator knowledge ops rag scripts
 uv run pytest -m "not online" -q                      # tests sin red (antes de cada commit)
 uv run pytest -m online -q                            # tests con red: OpenAI, SEC, Alpaca (manual)
 uv run python -m rag.ingestion.download                   # corpus → data/raw (+ manifest)

@@ -63,19 +63,25 @@ max-statements = 50
 # Layers, top to bottom: each layer imports only from the layers below it. `a | b` are independent siblings.
 # Checked by `lint-imports` (Claude Code's Stop hook runs it). Do not add exceptions without agreeing on them.
 [tool.importlinter]
-root_packages = ["advisor", "api", "common", "knowledge", "ops", "rag", "scripts"]
+root_packages = ["advisor", "api", "common", "evaluator", "knowledge", "ops", "rag", "scripts"]
 
 [[tool.importlinter.contracts]]
 name = "Project layers"
 type = "layers"
 layers = [
     "scripts",               # manual entry points
-    "api",                   # HTTP and web page: validates, authenticates, translates
+    "api | evaluator",       # HTTP and web page | the evaluator agent, which reaches the advisor only over HTTP
     "advisor",               # the advisor agent: tools, policy engine, order flow, market gateway
     "knowledge | ops",       # company database (knowledge.db) | operational state (ops.db)
     "rag",                   # document search: ingestion, retrieval and their evaluation
     "common",                # settings, paths, hashing, embeddings, tracing, redaction
 ]
+
+[[tool.importlinter.contracts]]
+name = "The evaluator treats the advisor as a black box"
+type = "forbidden"
+source_modules = ["evaluator"]
+forbidden_modules = ["advisor", "api", "ops"]
 
 [[tool.importlinter.contracts]]
 name = "Inside rag: ingestion and retrieval meet only in its evaluation"
@@ -88,7 +94,7 @@ layers = [
 # Types: Claude Code's Stop hook runs `basedpyright`. Errors that already existed are in .basedpyright/baseline.json
 # and only new ones fail; fixing one shrinks the baseline by itself. Never regenerate it to hide a new error.
 [tool.basedpyright]
-include = ["advisor", "api", "common", "knowledge", "ops", "rag", "scripts"]
+include = ["advisor", "api", "common", "evaluator", "knowledge", "ops", "rag", "scripts"]
 typeCheckingMode = "standard"
 pythonVersion = "3.12"
 pythonPlatform = "Linux"     # the same on Windows and in any CI, so the baseline matches

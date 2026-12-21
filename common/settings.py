@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     order_mode: Literal["live_paper", "dry_run"] = "live_paper"
     enable_sensitive_data: bool = False   # traces carry prompts, tool arguments and outputs (secrets still redacted)
 
+    # Evaluator: the judge runs on Gemini (another model family than the advisor), see SPEC-evaluator
+    evaluator_judge_model: str = "gemini-flash-lite-latest"
+
     # Tracing to LangSmith (OpenTelemetry). On when LANGSMITH_API_KEY is set, unless LANGSMITH_TRACING=false.
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "asesoria"

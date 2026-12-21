@@ -5,7 +5,7 @@
 ## Setup
 EXP-002 unchanged (fixed 1000-char windows, `google/embeddinggemma-300m`, dense only, top_k=8) on corpus v2 = corpus
 v1 + the Credicorp (BAP) 20-F FY2025. Index `idx_b14fc7c0cb11`: 24 docs, 4,416 chunks (+1,528, all BAP), embedded in
-625 s on CPU (local, USD 0). `rag.ingestion.verify` passes. Dev split only; test has not been looked at.
+625 s on CPU (local, USD 0). `rag.evaluation.verify` passes. Dev split only; test has not been looked at.
 
 ## Update 2026-12-19: golden v2 reviewed
 The user accepted b01-b06 and relabelled u07 as answerable (BCP branches: 316 or 318, both stated in the 20-F). Both

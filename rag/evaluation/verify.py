@@ -14,7 +14,7 @@ without the metadata the filters need. Each check has a hard threshold; any fail
                    in the top 3 for >= 95% of the items; failures are listed
 
 Output: artifacts/indexes/<index_id>/verify.json.
-Run:  uv run python -m rag.ingestion.verify <index_id> [--self-retrieval]
+Run:  uv run python -m rag.evaluation.verify <index_id> [--self-retrieval]
 """
 from __future__ import annotations
 

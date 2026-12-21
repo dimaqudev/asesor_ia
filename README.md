@@ -154,9 +154,13 @@ Los reportes y el índice de búsqueda no están en git. Para construirlos neces
 ## Desarrollo
 
 ```
-uv run ruff check .
 uv run pytest -m "not online" -q
+uv run ruff check .          # estilo y complejidad por función
+uv run lint-imports          # capas entre paquetes
+uv run basedpyright          # tipos (solo fallan los errores nuevos)
 ```
+
+Con Claude Code, estos chequeos corren solos: ruff al editar un archivo y el resto al terminar una tarea (ver `.claude/hooks/`).
 
 Los tests no usan red ni claves. Algunos se omiten si no construiste la base de conocimiento. Si cambias la API, actualiza su contrato con `uv run python -m scripts.export_openapi`.
 

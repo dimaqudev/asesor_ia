@@ -117,13 +117,13 @@ Definition of Done (todas las tareas):
 ### T9: Build atómico + `verify` + índice v2 con OpenAI ★ (M)
 **Descripción:**
 - `pipeline` construye en un temporal y renombra al final; registra `embedding_provider`, `tokens`, `usd_estimate`, `cache_hits` y `api_calls`.
-- `rag/ingestion/verify.py` con los chequeos del spec (○ autobúsqueda recortable).
+- `rag/evaluation/verify.py` con los chequeos del spec (○ autobúsqueda recortable).
 - Configs de EXP-007 (local, corpus v2) y EXP-008 (`openai:text-embedding-3-small`), y construcción de ambos índices.
 **Criterios de aceptación:**
 - [ ] Índice de OpenAI construido en < 3 min, con `usd_estimate` < USD 0.05; reconstruir → 0 llamadas a la API. *(pendiente: falta OPENAI_API_KEY; reconstruir sin llamadas ya probado con API simulada)*
 - [ ] `verify` en verde en ambos índices. API simulada caída a mitad → no queda directorio de índice. *(EXP-007 y API simulada: hecho; EXP-008 espera la clave)*
-**Verificación:** `uv run python -m rag.ingestion.pipeline rag/experiments/EXP-008_*/config.yaml` · `uv run python -m rag.ingestion.verify <id>` · `uv run pytest tests/unit/test_pipeline_atomic.py -q`
-**Dependencias:** T7, T8 · **Archivos:** `rag/ingestion/pipeline.py`, `rag/ingestion/verify.py`, `rag/experiments/EXP-007_*/config.yaml`, `rag/experiments/EXP-008_*/config.yaml`, `tests/unit/test_pipeline_atomic.py`
+**Verificación:** `uv run python -m rag.ingestion.pipeline rag/experiments/EXP-008_*/config.yaml` · `uv run python -m rag.evaluation.verify <id>` · `uv run pytest tests/unit/test_pipeline_atomic.py -q`
+**Dependencias:** T7, T8 · **Archivos:** `rag/ingestion/pipeline.py`, `rag/evaluation/verify.py`, `rag/experiments/EXP-007_*/config.yaml`, `rag/experiments/EXP-008_*/config.yaml`, `tests/unit/test_pipeline_atomic.py`
 
 ### Checkpoint B
 - [ ] Tests en verde; `verify` en verde; costo registrado.

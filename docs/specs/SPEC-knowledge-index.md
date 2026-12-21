@@ -42,7 +42,7 @@ Producir el **índice semántico versionado** que consume `retrieval`, y el text
 ### C4. Arreglo de offsets
 `start` y `end` del chunk se ajustan al texto recortado. Así `parsed[start:end] == text`, exacto. Se agrega `chunk_version: 2` a las claves del hash del índice, para que los índices viejos no se confundan con los nuevos.
 
-### C5. Verificación (`rag/ingestion/verify.py <index_id>`)
+### C5. Verificación (`rag/evaluation/verify.py <index_id>`)
 | Chequeo | Umbral |
 |---|---|
 | n chunks = n puntos en Qdrant = n filas de vectores | igualdad |

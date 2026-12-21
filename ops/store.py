@@ -27,6 +27,7 @@ import yaml
 
 from common.hashing import stable_hash
 from common.paths import DATA
+from common.redaction import redact
 
 OPS_DB = DATA / "ops.db"
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -612,26 +613,7 @@ class NewsRepo:
         return added
 
 
-REDACTED = "[REDACTED]"
-SECRET_KEY = re.compile(r"[_-](key|secret)$|^authorization$", re.IGNORECASE)   # *_KEY, *_SECRET, Authorization
 MAX_RESULT_BYTES = 8 * 1024
-
-
-def redact(value: Any) -> Any:
-    """Copy of `value` with secret-looking keys masked, at any depth. JSON text (MCP results often are) is parsed,
-    redacted and re-serialized, so a key cannot hide inside a string."""
-    if isinstance(value, dict):
-        return {k: REDACTED if isinstance(k, str) and SECRET_KEY.search(k) else redact(v) for k, v in value.items()}
-    if isinstance(value, list | tuple):
-        return [redact(v) for v in value]
-    if isinstance(value, str) and value.lstrip()[:1] in ("{", "["):
-        try:
-            parsed = json.loads(value)
-        except ValueError:
-            return value
-        cleaned = redact(parsed)
-        return value if cleaned == parsed else json.dumps(cleaned, ensure_ascii=False)
-    return value
 
 
 def _truncate(text: str, max_bytes: int = MAX_RESULT_BYTES) -> tuple[str, bool]:

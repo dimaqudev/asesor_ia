@@ -45,7 +45,7 @@ from ops.store import OpsStore, from_iso
 log = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).with_name("prompts") / "advisor_v1.md"
-MAX_TOOL_CALLS = 12
+MAX_TOOL_CALLS = 16        # an opportunity analysis of three assets needs about 13
 TURN_BUDGET_S = 90.0
 MAX_OUTPUT_TOKENS = 4096          # per model call; the Anthropic client's own default (1024) cuts long answers
 LLM_RETRIES = 2

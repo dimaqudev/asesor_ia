@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from advisor.agent import CUT_NOTE, MAX_OUTPUT_TOKENS, UnknownSession
+from advisor.agent import CUT_NOTE, MAX_OUTPUT_TOKENS, MAX_TOOL_CALLS, UnknownSession
 from advisor.middleware import neutralise, wrap_untrusted
 from advisor.sim.fake_alpaca import FakeAlpaca
 from advisor.sim.scripted import Cut
@@ -112,13 +112,13 @@ def test_neutralise_closing_and_opening_tags():
 
 async def test_tool_call_limit_per_turn(store):
     calls = [("calculadora_financiera", {"operacion": "monto_orden", "precio": 10, "cantidad": i})
-             for i in range(1, 14)]
+             for i in range(1, MAX_TOOL_CALLS + 2)]
     adv, llm, _ = make_advisor(store, [calls, "Listo."])
-    r = await adv.chat(adv.open_session("C002"), "13 cálculos")
+    r = await adv.chat(adv.open_session("C002"), "Muchos cálculos")
     rows = store.tool_calls.by_trace(r.trace_id)
-    assert len(rows) == 13
+    assert len(rows) == MAX_TOOL_CALLS + 1
     assert sum("limite_llamadas" in (c.result_json or "") for c in rows) == 1
-    assert any("límite de 12" in w for w in r.warnings)
+    assert any(f"límite de {MAX_TOOL_CALLS}" in w for w in r.warnings)
 
 
 async def test_no_tool_takes_a_client_id(store):

@@ -15,10 +15,11 @@ Es un piloto: los clientes son ficticios, las políticas internas son simuladas 
 | Entregable | Dónde |
 |---|---|
 | Diagrama y decisiones técnicas | [docs/arquitectura.md](docs/arquitectura.md) |
-| Demo de los tres escenarios, con una orden en paper trading | [docs/evidencia/](docs/evidencia/README.md) ([video](docs/evidencia/demo.mp4)) |
+| Demo de los tres escenarios | [docs/evidencia/](docs/evidencia/README.md) ([video](docs/evidencia/demo.mp4)). La orden en paper trading se envió con el mercado cerrado: Alpaca la aceptó y [orden.json](docs/evidencia/orden.json) guarda su último estado consultado |
 | Las cinco métricas en JSON y CSV | [metrics.json](evaluator/results/20261221T062241Z/metrics.json) y [metrics.csv](evaluator/results/20261221T062241Z/metrics.csv) ([lectura de los resultados](#resultados)) |
 | Casos de prueba | [29 casos con enlace a su definición](#casos-de-prueba) |
 | Flujo de ejecución | [Cómo funciona](#cómo-funciona) |
+| Base semántica, guardrails y costo | [Decisiones principales](#decisiones-principales) |
 | Variables de entorno | [Configuración](#configuración) |
 | Tiempo invertido | [Tiempo invertido](#tiempo-invertido) |
 
@@ -31,7 +32,27 @@ Es un piloto: los clientes son ficticios, las políticas internas son simuladas 
 5. Si se pidió una compra idónea, la página muestra el resumen y espera la confirmación. Solo entonces la orden va a la cuenta de práctica.
 6. El turno queda registrado con las herramientas que usó, sus entradas y sus salidas.
 
-El [documento de arquitectura](docs/arquitectura.md) explica la base semántica, la seguridad y los trade-offs.
+## Decisiones principales
+
+**Base semántica.** 24 documentos: reportes 10-K y 10-Q de Apple, Microsoft y NVIDIA, el 20-F de Credicorp, fichas de ETF, guías para inversionistas y las políticas internas simuladas.
+
+- *Chunking:* ventanas fijas de 1,000 caracteres sin solapamiento. Es la opción más simple y sirve de línea base; aún no se comparó con cortes por sección.
+- *Embeddings:* `embeddinggemma-300m`, local y multilingüe, porque las preguntas son en español y casi todos los documentos en inglés. Frente a un modelo solo en inglés, los aciertos entre los 8 primeros fragmentos subieron de 0.39 a 0.76.
+- *Metadatos:* empresa, tipo de documento, periodo y sección, para filtrar y citar.
+- *Vector store:* Qdrant embebido, con BM25 de respaldo.
+
+**Guardrails.**
+
+- El motor de reglas valida perfil, horizonte, concentración, monto por orden (el menor entre USD 25,000 y 20% de la cartera), 5 compras al día y poder de compra.
+- La orden exige un ticket vigente y el botón de confirmar. Un «sí» en el chat no cuenta.
+- Los documentos y las noticias llegan al modelo marcados como datos externos, para mitigar el *prompt injection*.
+- Sin evidencia suficiente, responde que no tiene información. El aviso legal lo agrega el código, no el modelo.
+
+**Seguridad de Alpaca MCP.** Solo paper trading y 9 herramientas permitidas: cuenta, posiciones, cotizaciones, historial, noticias, activo, reloj, estado de una orden y compra. No puede vender, cancelar ni operar opciones o cripto.
+
+**Latencia y costo.** En la evaluación, la mitad de los turnos tardó menos de 5.8 s y el 95% menos de 16.7 s, con unos 18,600 tokens de entrada por turno. El análisis de oportunidades es el más caro: 39 s y 70,000 tokens en la demo.
+
+Las alternativas descartadas, los trade-offs, lo que falta para producción y el archivo que cubre cada requisito están en el [documento de arquitectura](docs/arquitectura.md).
 
 ## Inicio rápido
 
@@ -137,6 +158,7 @@ Todo va en el `.env`, que git ignora. Solo `ANTHROPIC_API_KEY` es necesaria para
 | `GEMINI_API_KEY` | Juez del agente evaluador. También acepta el nombre `LLM_GEMINI_API_KEY` |
 | `EVALUATOR_JUDGE_MODEL` | Cambiar el modelo del juez. Por defecto, `gemini-flash-lite-latest` |
 | `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | Enviar trazas a LangSmith. `LANGSMITH_TRACING=false` las apaga |
+| `LANGSMITH_ENDPOINT` | Solo si tu cuenta está en la región europea: `https://eu.api.smith.langchain.com` |
 | `ENABLE_SENSITIVE_DATA` | Con `true`, las trazas incluyen mensajes, entradas y salidas del modelo. Por defecto, solo metadatos y errores |
 | `SEC_USER_AGENT` | Identificación ante la SEC al descargar reportes: un nombre y un correo de contacto |
 
@@ -216,7 +238,7 @@ uv run python -m evaluator --sin-juez                         # sin Gemini: solo
 uv run python -m evaluator --rejuzgar evaluator/results/<run_id>  # vuelve a puntuar respuestas guardadas
 ```
 
-Levanta su propio asesor con órdenes en `dry_run` y una `ops.db` nueva, así que no toca tus datos. Necesita `ANTHROPIC_API_KEY` para el asesor y `GEMINI_API_KEY` para el juez. El set completo tarda unos 5 minutos y cuesta alrededor de USD 1,5.
+Levanta su propio asesor con órdenes en `dry_run` y una `ops.db` nueva, así que no toca tus datos. Necesita `ANTHROPIC_API_KEY` para el asesor y `GEMINI_API_KEY` para el juez. El set completo tarda unos 5 minutos y cuesta entre USD 1,5 y 2.
 
 | Métrica | Qué mide |
 |---|---|
@@ -336,7 +358,7 @@ knowledge/    base de empresas (knowledge.db)
 ops/          clientes, carteras, órdenes y conversaciones (ops.db)
 config/       catálogo, reglas y parámetros
 data/         políticas internas y clientes simulados
-scripts/      chat de terminal y simulación
+scripts/      chat de terminal, simulación y grabación de la demo
 docs/specs/   especificación de cada módulo
 ```
 
@@ -344,18 +366,22 @@ Para entender el diseño, empieza por el [mapa de módulos](docs/specs/CAPABILIT
 
 ## Tiempo invertido
 
-Del 18 al 21 de diciembre de 2026. Los horarios salen del primer y el último commit de cada bloque: indican cuándo hubo avances, no horas efectivas de trabajo.
+Unas **7 horas de trabajo activo**, repartidas en cuatro días (18 al 21 de diciembre de 2026) y con apoyo de Claude Code.
 
-| Bloque (hora de Lima) | Avance |
-|---|---|
-| 18 dic, 15:45 a 22:29 | Ingesta, índice, búsqueda y sus experimentos, base de empresas, conexión a Alpaca |
-| 19 dic, 10:44 a 17:13 | Revisión del set de búsqueda, motor de reglas y límites diarios |
-| 20 dic, 00:50 a 01:47 | Agente asesor, flujo de órdenes, chat de terminal y trazas |
-| 20 dic, 11:05 a 13:46 | API, página web y README |
-| 21 dic, desde 00:46 | Agente evaluador, métricas, demo y documentación |
+| Día | Tiempo activo | Avance |
+|---|---|---|
+| 18 dic | 2 h 40 min | Ingesta, índice, búsqueda y experimentos, base de empresas, conexión a Alpaca |
+| 19 dic | 30 min | Revisión del set de búsqueda, motor de reglas y límites diarios |
+| 20 dic | 2 h | Agente asesor, flujo de órdenes, chat de terminal, API y página web |
+| 21 dic | 1 h 45 min | Agente evaluador, métricas, demo, trazas y documentación |
+
+**Cómo se calculó:** se sumaron los tramos con actividad en las sesiones de trabajo y los commits, y se descontó toda pausa de más de 15 minutos. Dos tramos son aproximados: los primeros 45 minutos del día 18, estimados por la hora de los archivos, y una hora de la madrugada del 20, en una sesión en la nube de la que solo hay commits. No incluye lectura ni diseño fuera de esas sesiones.
 
 ## Límites del piloto
 
+- La búsqueda en documentos no alcanza su meta: 0.736 de aciertos entre los 8 primeros fragmentos, contra 0.76. A veces el asesor responde que no tiene información cuando sí la hay.
+- Las métricas publicadas son de la versión anterior al último cambio del análisis de oportunidades ([detalle](#resultados)).
+- Usa un solo servidor MCP, el de Alpaca. Del mercado peruano solo incluye el reporte anual de Credicorp ante la SEC.
 - Solo prepara órdenes de compra de los activos del catálogo.
 - Desde la página no se pueden agregar empresas ni borrar clientes.
 - No hay usuarios ni roles: quien tiene la clave puede administrar todo. Está pensado para correr en tu máquina, no expuesto a internet.

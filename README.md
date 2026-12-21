@@ -66,10 +66,10 @@ Necesitas [uv](https://docs.astral.sh/uv/getting-started/installation/) (instala
    uv sync
    ```
 
-2. Crea un archivo `.env` en la raíz con tu clave:
+2. Copia [.env.example](.env.example) como `.env` y completa `ANTHROPIC_API_KEY`. Las demás claves son para funciones adicionales ([Configuración](#configuración)):
 
    ```
-   ANTHROPIC_API_KEY=tu-clave
+   cp .env.example .env
    ```
 
 3. Levanta la página web:
@@ -144,7 +144,7 @@ Usa un solo proceso (`--workers 1`): las aprobaciones pendientes viven en memori
 
 ## Configuración
 
-Todo va en el `.env`, que git ignora. Solo `ANTHROPIC_API_KEY` es necesaria para conversar.
+Todo va en el `.env`, que git ignora; [.env.example](.env.example) es la plantilla. Solo `ANTHROPIC_API_KEY` es necesaria para conversar.
 
 | Variable | Para qué |
 |---|---|

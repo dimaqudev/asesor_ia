@@ -13,7 +13,7 @@ Specs: [CAPABILITY-MAP](../docs/specs/CAPABILITY-MAP.md), [CONVENTIONS](../docs/
 ## Architecture decisions (de los specs aprobados)
 - **Riesgo primero:** el spike de Alpaca (T3) va antes que cualquier cosa del RAG. Si MAF y Alpaca no funcionan en Windows, hay que saberlo el día 1.
 - **El sistema queda funcionando después de cada tarea.** Ejemplo: quitar MLflow (T1) incluye editar `evaluation/run.py` y verificar que EXP-002 reproduce MRR 0.510.
-- **Descarga incremental (T8):** volver a correr `ingestion.download` hoy bajaría **nuevas versiones de las fact sheets de iShares**, que se actualizan mensualmente. Eso movería el texto parseado y rompería la evidencia del golden de ETF. Por eso la descarga respeta el lock (`data/raw/manifest.json`) y solo baja lo nuevo (BAP).
+- **Descarga incremental (T8):** volver a correr `rag.ingestion.download` hoy bajaría **nuevas versiones de las fact sheets de iShares**, que se actualizan mensualmente. Eso movería el texto parseado y rompería la evidencia del golden de ETF. Por eso la descarga respeta el lock (`data/raw/manifest.json`) y solo baja lo nuevo (BAP).
 - **Corpus v2 = nueva línea base (EXP-007)** antes de comparar embeddings (EXP-008): un cambio por experimento.
 - **Paralelismo posible:** después de T8, la fase de `retrieval` (T10–T12) y la de `company-db` (T13–T15) son independientes.
 
@@ -39,7 +39,7 @@ Specs: [CAPABILITY-MAP](../docs/specs/CAPABILITY-MAP.md), [CONVENTIONS](../docs/
 - [ ] **Checkpoint B**
 
 ### Fase 3: búsqueda
-- [ ] ★ T10 Mover `evaluation/` → `evaluation/retrieval/` + catálogo con `classify` + golden v2 (BAP)
+- [ ] ★ T10 Mover `evaluation/` → `rag/evaluation/` + catálogo con `classify` + golden v2 (BAP)
 - [ ] ★ T11 Filtros explícitos + `query_en` + `to_fragments`
 - [ ] ★ T12 Abstención con τ por índice + degradación a BM25 + caché de consultas
 - [ ] ★/○ T13 Experimentos: ★ EXP-007 y 008 · ○ EXP-009, 010 y 011 → `runtime.yaml`
@@ -70,12 +70,12 @@ T0 → T1 ──┬── A mercado:    T2 → T3 (T3 espera claves de Alpaca y 
 | Carril | Es dueño de |
 |---|---|
 | A | `advisor/mcp_alpaca.py`, `scripts/spike_alpaca.py`, `tests/**/test_*alpaca*` |
-| B | `knowledge/ops.py`, `knowledge/schema_ops.sql`, `data/clients/`, `tests/unit/test_ops_*` |
+| B | `ops/store.py`, `ops/schema.sql`, `data/clients/`, `tests/unit/test_ops_*` |
 | C | `common/embeddings.py`, `common/emb_cache.py`, `tests/**/test_embeddings*` |
-| D | `ingestion/{sections,chunking,pipeline,download,parse,verify}.py`, `config/corpus.yaml`, `tests/unit/test_{sections,chunking,pipeline}*` |
+| D | `rag/ingestion/{sections,chunking,pipeline,download,parse,verify}.py`, `config/corpus.yaml`, `tests/unit/test_{sections,chunking,pipeline}*` |
 | E | `knowledge/{build,xbrl,repo}.py`, `knowledge/schema_knowledge.sql`, `config/{assets,xbrl_metrics,etf_facts}.yaml`, `tests/unit/test_{knowledge,repo}*` |
-| Búsqueda | `retrieval/`, `evaluation/retrieval/`, `eval/golden/`, `experiments/` |
-| **Compartidos (solo T1 o integración)** | `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `config/runtime.yaml`, `experiments/LEADERBOARD.md` |
+| Búsqueda | `rag/retrieval/`, `rag/evaluation/`, `rag/golden/`, `rag/experiments/` |
+| **Compartidos (solo T1 o integración)** | `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `config/runtime.yaml`, `rag/experiments/LEADERBOARD.md` |
 
 **Las tres trampas del repo y cómo se resuelven:**
 1. **Datos fuera de git:** `common/paths.py` acepta `ASESORIA_CORPUS_DIR` (raw + parsed, compartido; **solo el carril D escribe**) y `ASESORIA_ARTIFACTS_DIR` (uno por worktree).

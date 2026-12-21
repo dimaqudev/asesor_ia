@@ -45,10 +45,10 @@
 | Proveedor → consumidor | Contrato |
 |---|---|
 | `knowledge-index` → `retrieval` | `artifacts/indexes/<index_id>/{manifest.json, chunks.jsonl}` + colección Qdrant `<index_id>`. Cada chunk trae `section_id` y `section_kind` en `meta` |
-| `knowledge-index` → `company-db` | `data/parsed/*.json` + `ingestion.sections.classify()`: una sola definición de `section_kind` |
+| `knowledge-index` → `company-db` | `data/parsed/*.json` + `rag.ingestion.sections.classify()`: una sola definición de `section_kind` |
 | `retrieval` → `advisor-agent` | `Retriever.search(query, query_en=None, filters=None) -> RetrievalResult` · `to_fragments(result) -> list[Fragment]` · `result.abstain` |
 | `company-db` → consumidores | `knowledge.repo`: `ficha`, `fundamentales`, `comparar`, `riesgos`, `etf`, `company` (modelos Pydantic con cita `[F#]`) |
-| `ops-store` → consumidores | `knowledge.ops.OpsStore`: repos `clients`, `orders`, `snapshots`, `news`, `tool_calls`, `sessions` |
+| `ops-store` → consumidores | `ops.store.OpsStore`: repos `clients`, `orders`, `snapshots`, `news`, `tool_calls`, `sessions` |
 | `market-mcp` → `advisor-agent` | `make_alpaca_tool(settings) -> MCPStdioTool` |
 | `policy-engine` → `advisor-agent` | `evaluate(PolicyInput, PolicyRules) -> SuitabilityResult` (puro, sin red ni LLM) |
 | `advisor-agent` → `api` | `Advisor.chat(...)` y `Advisor.decide(...)` → `TurnResult` |

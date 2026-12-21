@@ -17,7 +17,7 @@ Decidir **en código**, sin LLM y sin red, si una compra es idónea para un clie
 def evaluate(x: PolicyInput, rules: PolicyRules) -> SuitabilityResult: ...
 
 class PolicyInput(BaseModel):
-    client: Client; profile: Profile | None          # knowledge.ops
+    client: Client; profile: Profile | None          # ops.store
     asset: Company                                   # knowledge.repo.company(): risk_level, sector, flags
     holdings: list[Holding]                          # activo, qty, price, price_source: market | avg_cost
     cash_usd: float

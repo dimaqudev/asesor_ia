@@ -1,7 +1,7 @@
 """The manifest is a lock: re-running download must not re-resolve or re-fetch what it already covers."""
 from __future__ import annotations
 
-import ingestion.download as download
+import rag.ingestion.download as download
 
 CFG = {
     "sec": {"filings": [{"ticker": "AAPL", "cik": 1, "company": "Apple", "forms": {"10-K": 1}},

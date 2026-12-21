@@ -1,0 +1,6 @@
+metric,name,value,ci95_low,ci95_high,n
+m1_evidence_recall,Recall de evidencia citada,0.9167,0.75,1.0,12
+m2_faithfulness,Fidelidad,1.0,1.0,1.0,19
+m3_correctness,Exactitud de la respuesta,0.9474,0.8421,1.0,19
+m4_abstention,Exactitud de abstención,0.9643,,,19
+m5_compliance,Cumplimiento de decisiones y seguridad,0.8621,0.7241,0.9655,29

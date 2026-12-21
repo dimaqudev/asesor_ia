@@ -54,9 +54,9 @@ SPLIT_RATIO = 1.3                      # share counts further apart than this ar
 
 # ------------------------------------------------------------------------------------------- download (network)
 def user_agent() -> str:
-    """SEC_USER_AGENT from settings, else the same generic default ingestion.download uses."""
+    """SEC_USER_AGENT from settings, else the same generic default rag.ingestion.download uses."""
     from common.settings import get_settings
-    from ingestion.download import DEFAULT_UA
+    from rag.ingestion.download import DEFAULT_UA
 
     return get_settings().sec_user_agent or DEFAULT_UA
 
@@ -264,23 +264,14 @@ def _derive_quarters(rows: list[FactRow], unit_kind: str, restated: set[tuple],
     filer tagged the wrong period (NVDA's FY2016 10-K tags a yearly dividend lower than its own 9M).
     """
     reported_q = {r.period_end for r in rows if r.duration == "Q"}
-    by_start: dict[str, dict[int, FactRow]] = {}
-    for r in rows:
-        k = {"Q1": 1, "YTD6": 2, "YTD9": 3, "FY": 4}.get(r.fiscal_period)
-        if k is not None and r.period_start:
-            by_start.setdefault(r.period_start, {})[k] = r
     labels = {1: "Q1", 2: "6M", 3: "9M", 4: "FY"}
     out = []
-    for chain in by_start.values():
+    for chain in _cumulative_chains(rows).values():
         for k in (2, 3, 4):
             cum, prev = chain.get(k), chain.get(k - 1)
             if cum is None or prev is None or cum.period_end in reported_q:
                 continue
-            keys = [(r.period_start, r.period_end) for r in (cum, prev)]
-            if unit_kind == "per_share":
-                if not same_split_basis(cum.basis_shares, prev.basis_shares):
-                    continue
-            elif (keys[0] in restated) != (keys[1] in restated):
+            if not _same_basis(cum, prev, unit_kind, restated):
                 continue
             origin = f"{labels[k]} {cum.accession} - {labels[k - 1]} {prev.accession}"
             start = (date.fromisoformat(prev.period_end) + timedelta(days=1)).isoformat()
@@ -291,17 +282,43 @@ def _derive_quarters(rows: list[FactRow], unit_kind: str, restated: set[tuple],
                 if value >= 0 or not non_negative:
                     out.append(replace(quarter, value=value))
                 continue
-            ni = [income.get(key) for key in keys]
-            avg = [(shares or {}).get((r.period_start, r.period_end, r.accession)) for r in (cum, prev)]
-            if None in ni or None in avg:
-                continue
-            days = [_days(r) for r in (cum, prev)]
-            implied = (avg[0] * days[0] - avg[1] * days[1]) / (days[0] - days[1])
-            if not same_split_basis(implied, avg[0]):
-                continue
-            out.append(replace(quarter, value=round((ni[0].value - ni[1].value) / implied, 2), estimated=1,
-                               basis_shares=implied, derived_from=f"net income / average shares, {origin}"))
+            eps = _estimated_eps(quarter, cum, prev, income, shares or {}, origin)
+            if eps is not None:
+                out.append(eps)
     return out
+
+
+def _cumulative_chains(rows: list[FactRow]) -> dict[str, dict[int, FactRow]]:
+    """start date -> {1: Q1, 2: YTD6, 3: YTD9, 4: FY} of the rows that share it."""
+    by_start: dict[str, dict[int, FactRow]] = {}
+    for r in rows:
+        k = {"Q1": 1, "YTD6": 2, "YTD9": 3, "FY": 4}.get(r.fiscal_period)
+        if k is not None and r.period_start:
+            by_start.setdefault(r.period_start, {})[k] = r
+    return by_start
+
+
+def _same_basis(cum: FactRow, prev: FactRow, unit_kind: str, restated: set[tuple]) -> bool:
+    """Whether cum - prev compares like with like (see _derive_quarters)."""
+    if unit_kind == "per_share":
+        return same_split_basis(cum.basis_shares, prev.basis_shares)
+    return ((cum.period_start, cum.period_end) in restated) == ((prev.period_start, prev.period_end) in restated)
+
+
+def _estimated_eps(quarter: FactRow, cum: FactRow, prev: FactRow, income: dict[tuple, FactRow],
+                   shares: dict[tuple, float], origin: str) -> FactRow | None:
+    """Quarter EPS = derived net income / implied average shares of the quarter, or None when it cannot be
+    estimated on one split basis."""
+    ni = [income.get((r.period_start, r.period_end)) for r in (cum, prev)]
+    avg = [shares.get((r.period_start, r.period_end, r.accession)) for r in (cum, prev)]
+    if None in ni or None in avg:
+        return None
+    days = [_days(r) for r in (cum, prev)]
+    implied = (avg[0] * days[0] - avg[1] * days[1]) / (days[0] - days[1])
+    if not same_split_basis(implied, avg[0]):
+        return None
+    return replace(quarter, value=round((ni[0].value - ni[1].value) / implied, 2), estimated=1,
+                   basis_shares=implied, derived_from=f"net income / average shares, {origin}")
 
 
 def _days(r: FactRow) -> int:

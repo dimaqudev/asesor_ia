@@ -15,8 +15,8 @@ from advisor.context import current
 from advisor.errors import tool_error
 from common import tracing
 from knowledge.repo import DatabaseMissing, InvalidArgument, InvalidMetric, NoData, RepoError, UnknownTicker
-from retrieval.fragments import DEGRADED_NOTICE, to_fragments
-from retrieval.query_filters import Filters
+from rag.retrieval.fragments import DEGRADED_NOTICE, to_fragments
+from rag.retrieval.query_filters import Filters
 
 DocType = Literal["10-K", "10-Q", "20-F", "etf_factsheet", "investor_education", "internal_policy"]
 SectionKind = Literal["risk_factor", "mdna", "financial_statements", "business", "policy", "guide", "factsheet"]
@@ -39,6 +39,77 @@ def repo_error(e: Exception) -> dict:
     return tool_error("error", str(e))
 
 
+def _filters(ticker: str | None, tipo_doc: str | None, seccion: str | None, solo_ultimo: bool) -> Filters | None:
+    if not (ticker or tipo_doc or seccion or solo_ultimo):
+        return None
+    return Filters(ticker=ticker.upper() if ticker else None, doc_type=tipo_doc, section_kind=seccion,
+                   latest=solo_ultimo)
+
+
+def _traced_search(retriever, consulta: str, consulta_en: str | None, filters: Filters | None):
+    """One retrieval inside its trace span -> the search result, or a ToolError dict when the search failed."""
+    ctx = current()
+    with tracing.span("retrieval", "retriever",
+                      inputs={"query": consulta, "query_en": consulta_en,
+                              "filters": filters.__dict__ if filters else None}) as sp:
+        try:
+            result = retriever.search(consulta, consulta_en, filters)
+        except Exception as e:  # noqa: BLE001 - the index is local; any failure is reported, not raised
+            ctx.degraded.add("documents")
+            sp.fail(f"{type(e).__name__}: {e}", e, code="search_unavailable")
+            return tool_error("search_unavailable", f"La búsqueda documental falló: {type(e).__name__}")
+        rt = result.trace or {}
+        sp.set(confidence=result.confidence if result.hits else None, abstain=result.abstain,
+               degraded=result.degraded, hits=len(result.hits), stage_errors=rt.get("errors") or None,
+               latency_ms=rt.get("latency_ms"))
+        sp.outputs({"documents": [{"page_content": h.chunk.text[:1500],
+                                   "metadata": {"chunk_id": h.chunk.chunk_id, "doc_id": h.chunk.doc_id,
+                                                "score": h.score, "rank": h.rank}} for h in result.hits]})
+        if rt.get("errors"):
+            sp.fail("etapa de búsqueda degradada: " + "; ".join(rt["errors"]), code="search_degraded")
+    return result
+
+
+def _search(retriever, consulta: str, consulta_en: str | None, ticker: str | None, tipo_doc: str | None,
+            seccion: str | None, solo_ultimo: bool) -> dict:
+    ctx = current()
+    ctx.doc_searches += 1
+    result = _traced_search(retriever, consulta, consulta_en, _filters(ticker, tipo_doc, seccion, solo_ultimo))
+    if isinstance(result, dict):
+        return result
+    if result.degraded:
+        ctx.degraded.add("documents")
+    if result.abstain or not result.hits:
+        return {"status": "insufficient_evidence", "mensaje": NO_EVIDENCE}
+    ctx.doc_evidence = True
+    out = []
+    for f in to_fragments(result):
+        cid = ctx.evidence.add("S", {"chunk_id": f.chunk_id, "doc_id": f.doc_id, "title": f.title,
+                                     "section": f.section, "page": f.page, "period_end": f.period_end,
+                                     "url": f.url})
+        out.append({"cita": cid, "documento": f.title, "seccion": f.section, "periodo": f.period_end,
+                    "pagina": f.page, "texto": f.text[:MAX_FRAGMENT_CHARS]})
+    body = {"status": "ok", "fragmentos": out}
+    if result.degraded:
+        body["aviso"] = DEGRADED_NOTICE
+    return body
+
+
+def _risks(repo, ticker: str, solo_nuevos: bool) -> dict:
+    try:
+        risks = repo.riesgos(ticker.upper(), solo_nuevos)
+    except RepoError as e:
+        return repo_error(e)
+    ev = current().evidence
+    out = []
+    for r in risks:
+        d = r.model_dump(mode="json")
+        c = d.pop("citation")
+        d["cita"] = ev.add("F", {k: v for k, v in c.items() if k != "id" and v is not None})
+        out.append(d)
+    return {"ticker": ticker.upper(), "riesgos": out}
+
+
 def make_knowledge_tools(repo, retriever) -> list[FunctionTool]:
     def figures(result) -> dict:
         data = result.model_dump(mode="json")
@@ -57,46 +128,7 @@ def make_knowledge_tools(repo, retriever) -> list[FunctionTool]:
         """Busca en la base documental (10-K, 10-Q, 20-F, fichas de ETF, guías de la SEC/FINRA y políticas
         internas). Devuelve fragmentos citables [S#]. Úsala para explicar riesgos, negocio, estrategia o políticas.
         Si devuelve insufficient_evidence, no respondas con conocimiento general."""
-        ctx = current()
-        ctx.doc_searches += 1
-        filters = None
-        if ticker or tipo_doc or seccion or solo_ultimo:
-            filters = Filters(ticker=ticker.upper() if ticker else None, doc_type=tipo_doc, section_kind=seccion,
-                              latest=solo_ultimo)
-        with tracing.span("retrieval", "retriever",
-                           inputs={"query": consulta, "query_en": consulta_en,
-                                   "filters": filters.__dict__ if filters else None}) as sp:
-            try:
-                result = retriever.search(consulta, consulta_en, filters)
-            except Exception as e:  # noqa: BLE001 - the index is local; any failure is reported, not raised
-                ctx.degraded.add("documents")
-                sp.fail(f"{type(e).__name__}: {e}", e, code="search_unavailable")
-                return tool_error("search_unavailable", f"La búsqueda documental falló: {type(e).__name__}")
-            rt = result.trace or {}
-            sp.set(confidence=result.confidence if result.hits else None, abstain=result.abstain,
-                   degraded=result.degraded, hits=len(result.hits), stage_errors=rt.get("errors") or None,
-                   latency_ms=rt.get("latency_ms"))
-            sp.outputs({"documents": [{"page_content": h.chunk.text[:1500],
-                                       "metadata": {"chunk_id": h.chunk.chunk_id, "doc_id": h.chunk.doc_id,
-                                                    "score": h.score, "rank": h.rank}} for h in result.hits]})
-            if rt.get("errors"):
-                sp.fail("etapa de búsqueda degradada: " + "; ".join(rt["errors"]), code="search_degraded")
-        if result.degraded:
-            ctx.degraded.add("documents")
-        if result.abstain or not result.hits:
-            return {"status": "insufficient_evidence", "mensaje": NO_EVIDENCE}
-        ctx.doc_evidence = True
-        out = []
-        for f in to_fragments(result):
-            cid = ctx.evidence.add("S", {"chunk_id": f.chunk_id, "doc_id": f.doc_id, "title": f.title,
-                                         "section": f.section, "page": f.page, "period_end": f.period_end,
-                                         "url": f.url})
-            out.append({"cita": cid, "documento": f.title, "seccion": f.section, "periodo": f.period_end,
-                        "pagina": f.page, "texto": f.text[:MAX_FRAGMENT_CHARS]})
-        body = {"status": "ok", "fragmentos": out}
-        if result.degraded:
-            body["aviso"] = DEGRADED_NOTICE
-        return body
+        return _search(retriever, consulta, consulta_en, ticker, tipo_doc, seccion, solo_ultimo)
 
     @tool(name="ficha_empresa")
     def ficha_empresa(ticker: Ticker) -> dict:
@@ -138,17 +170,6 @@ def make_knowledge_tools(repo, retriever) -> list[FunctionTool]:
     def riesgos_empresa(ticker: Ticker, solo_nuevos: bool = False) -> dict:
         """Factores de riesgo del último informe anual, con su cita [F#]. `solo_nuevos` los compara con el informe
         anterior por título (incluye riesgos reformulados)."""
-        try:
-            risks = repo.riesgos(ticker.upper(), solo_nuevos)
-        except RepoError as e:
-            return repo_error(e)
-        ev = current().evidence
-        out = []
-        for r in risks:
-            d = r.model_dump(mode="json")
-            c = d.pop("citation")
-            d["cita"] = ev.add("F", {k: v for k, v in c.items() if k != "id" and v is not None})
-            out.append(d)
-        return {"ticker": ticker.upper(), "riesgos": out}
+        return _risks(repo, ticker, solo_nuevos)
 
     return [buscar_conocimiento, ficha_empresa, fundamentales, comparar_empresas, riesgos_empresa]

@@ -16,7 +16,7 @@ from advisor.market import MarketError, MarketGateway, MarketUnavailable, Quote
 from advisor.policy import Commitment, Holding, PolicyInput, PolicyRules, SuitabilityResult, evaluate
 from advisor.tools.trend import beta as compute_beta
 from common import tracing
-from knowledge.ops import OpsStore, Ticket, market_day
+from ops.store import OpsStore, Ticket, market_day
 
 ORDER_TYPES = ("market", "limit")
 # Arguments place_stock_order may carry. Anything else set (notional, stops, brackets, extended hours, routing...)
@@ -39,8 +39,7 @@ def _qty(v) -> float | None:
         return None
 
 
-def mismatch(ticket: Ticket, args: dict) -> str | None:
-    """Why `args` (place_stock_order) are not exactly the order of `ticket`, or None if they are."""
+def _pilot_limits(ticket: Ticket, args: dict) -> str | None:
     extra = sorted(k for k, v in args.items() if k not in ALLOWED_ARGS and v not in (None, False, "", "simple"))
     if extra:
         return f"argumentos no permitidos en el piloto: {', '.join(extra)}"
@@ -48,11 +47,19 @@ def mismatch(ticket: Ticket, args: dict) -> str | None:
         return "en el piloto solo se permiten compras (Límites §4)"
     if str(args.get("time_in_force", "day")).lower() != "day":
         return "time_in_force debe ser 'day'"
+    return None
+
+
+def _what_and_how_many(ticket: Ticket, args: dict) -> str | None:
     if str(args.get("symbol", "")).upper() != ticket.ticker:
         return f"el símbolo no coincide con el ticket ({ticket.ticker})"
     q = _qty(args.get("qty"))
     if q is None or abs(q - ticket.qty) > 1e-9:
         return f"la cantidad no coincide con el ticket ({ticket.qty:g})"
+    return None
+
+
+def _order_type(ticket: Ticket, args: dict) -> str | None:
     typ = str(args.get("type", "market")).lower()
     if typ != ticket.type:
         return f"el tipo de orden no coincide con el ticket ({ticket.type})"
@@ -62,8 +69,22 @@ def mismatch(ticket: Ticket, args: dict) -> str | None:
             return f"el precio límite no coincide con el ticket ({ticket.est_price})"
     elif args.get("limit_price") not in (None, ""):
         return "una orden a mercado no lleva precio límite"
+    return None
+
+
+def _ticket_id(ticket: Ticket, args: dict) -> str | None:
     if args.get("client_order_id") != ticket.ticket_id:
         return f"client_order_id debe ser el ticket_id ({ticket.ticket_id})"
+    return None
+
+
+def mismatch(ticket: Ticket, args: dict) -> str | None:
+    """Why `args` (place_stock_order) are not exactly the order of `ticket`, or None if they are. The first failing
+    check, in this order, is the reason."""
+    for check in (_pilot_limits, _what_and_how_many, _order_type, _ticket_id):
+        reason = check(ticket, args)
+        if reason:
+            return reason
     return None
 
 

@@ -12,8 +12,8 @@ from starlette.exceptions import HTTPException
 from advisor.agent import AlreadyDecided, ApprovalNotFound, ApprovalPending, SessionBusy, UnknownSession
 from knowledge.build import BuildError
 from knowledge.catalog import CatalogError
-from knowledge.ops import InvalidClientData, PortfolioChanged, UnknownClient, UnknownTicket
 from knowledge.repo import NoData, UnknownTicker
+from ops.store import InvalidClientData, PortfolioChanged, UnknownClient, UnknownTicket
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +48,13 @@ def _validation_message(e: RequestValidationError) -> str:
 
 
 def install(app: FastAPI) -> None:
+    """Every error leaves the API in one format: {"error": {"code", "message", ...}}."""
+    _domain_handlers(app)
+    _table_handlers(app)
+    _framework_handlers(app)
+
+
+def _domain_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def api_error(_: Request, e: ApiError) -> JSONResponse:
         return _body(e.status, e.code, e.message, **e.extra)
@@ -57,6 +64,19 @@ def install(app: FastAPI) -> None:
         return _body(409, "approval_pending", "Hay una orden por confirmar: confírmala o recházala primero.",
                      request_id=e.request_id)
 
+    @app.exception_handler(NoData)
+    async def no_data(_: Request, e: NoData) -> JSONResponse:
+        return _body(404, "not_found", "No hay datos estructurados de ese activo.")
+
+    @app.exception_handler(BuildError)
+    async def build_error(_: Request, e: BuildError) -> JSONResponse:
+        log.error("knowledge.db rebuild failed: %s", e)
+        return _body(503, "rebuild_failed", "No se pudo reconstruir la base de empresas; el cambio se deshizo. "
+                                            "Intenta de nuevo en un momento.")
+
+
+def _table_handlers(app: FastAPI) -> None:
+    """Domain errors whose answer comes from the NOT_FOUND and CONFLICT tables, and invalid input."""
     async def not_found(_: Request, e: Exception) -> JSONResponse:
         return _body(404, "not_found", NOT_FOUND[type(e)])
 
@@ -73,16 +93,8 @@ def install(app: FastAPI) -> None:
     for exc in (InvalidClientData, CatalogError):
         app.add_exception_handler(exc, invalid)
 
-    @app.exception_handler(NoData)
-    async def no_data(_: Request, e: NoData) -> JSONResponse:
-        return _body(404, "not_found", "No hay datos estructurados de ese activo.")
 
-    @app.exception_handler(BuildError)
-    async def build_error(_: Request, e: BuildError) -> JSONResponse:
-        log.error("knowledge.db rebuild failed: %s", e)
-        return _body(503, "rebuild_failed", "No se pudo reconstruir la base de empresas; el cambio se deshizo. "
-                                            "Intenta de nuevo en un momento.")
-
+def _framework_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation(_: Request, e: RequestValidationError) -> JSONResponse:
         return _body(422, "validation_error", _validation_message(e))

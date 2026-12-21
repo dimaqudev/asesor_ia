@@ -25,14 +25,14 @@ Definition of Done (todas las tareas):
 - Quitar `mlflow` y `_log_mlflow`.
 - Crear `common/settings.py` con **todos** los campos de la ola 1 y `ASESORIA_ENV_FILE`.
 - `common/paths.py` acepta `ASESORIA_CORPUS_DIR` y `ASESORIA_ARTIFACTS_DIR`.
-- Contrato vacío de `ingestion/sections.py` (`SectionInfo` + firma de `classify`).
+- Contrato vacío de `rag/ingestion/sections.py` (`SectionInfo` + firma de `classify`).
 - Actualizar `.env.example` y configurar pytest (markers `online`, `asyncio`) y ruff.
 **Criterios de aceptación:**
 - [x] `uv sync` limpio, sin `mlflow`.
 - [x] `Settings()` lee el `.env`; una clave faltante da un error claro solo al usarse.
-- [x] `uv run python -m evaluation.retrieval.run experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
+- [x] `uv run python -m rag.evaluation.run rag/experiments/EXP-002_multilingual-emb --split dev` reproduce MRR@8 = 0.510 sin MLflow.
 **Verificación:** `uv run pytest -m "not online" -q` (test de settings); se borran `mlflow.db` y `mlruns/`.
-**Dependencias:** T0 · **Archivos:** `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `ingestion/sections.py` (contrato), `.env.example`, `evaluation/run.py`, `tests/unit/test_settings.py`, `tests/unit/test_paths.py`
+**Dependencias:** T0 · **Archivos:** `pyproject.toml`, `uv.lock`, `common/settings.py`, `common/paths.py`, `rag/ingestion/sections.py` (contrato), `.env.example`, `evaluation/run.py`, `tests/unit/test_settings.py`, `tests/unit/test_paths.py`
 
 ---
 
@@ -56,21 +56,21 @@ Definition of Done (todas las tareas):
 **Dependencias:** T2 · **Archivos:** `scripts/spike_alpaca.py`, `tests/integration/test_alpaca_online.py`, `docs/specs/SPEC-market-mcp.md`
 
 ### T4: `ops-store`: esquema + máquina de estados ★ (M)
-**Descripción:** `knowledge/schema_ops.sql`, `OpsStore` (WAL, reloj inyectable) y `OrdersRepo` con `create_ticket`, `transition` y `valid_ticket` ([SPEC-ops-store](../docs/specs/SPEC-ops-store.md)).
+**Descripción:** `ops/schema.sql`, `OpsStore` (WAL, reloj inyectable) y `OrdersRepo` con `create_ticket`, `transition` y `valid_ticket` ([SPEC-ops-store](../docs/specs/SPEC-ops-store.md)).
 **Criterios de aceptación:**
 - [x] Tabla exhaustiva de transiciones: las válidas pasan y las inválidas lanzan `InvalidTransition`.
 - [x] Con el reloj falso, el ticket es válido a los 4:59 y no a los 5:01. `valid_ticket` rechaza otra sesión, otro símbolo y otra cantidad.
 **Verificación:** `uv run pytest tests/unit/test_ops_orders.py -q`
-**Dependencias:** T1 · **Archivos:** `knowledge/__init__.py`, `knowledge/schema_ops.sql`, `knowledge/ops.py`, `tests/unit/test_ops_orders.py`
+**Dependencias:** T1 · **Archivos:** `knowledge/__init__.py`, `ops/schema.sql`, `ops/store.py`, `tests/unit/test_ops_orders.py`
 
 ### T5: `ops-store`: repos restantes + clientes simulados + CLI ★ (M)
-**Descripción:** Repos `clients` (perfil vigente, posiciones, efectivo), `snapshots`, `news` (`untrusted`), `tool_calls` (truncado a 8 KB y redacción) y `sessions`. `data/clients/clients.yaml` con C001 a C006. `python -m knowledge.ops init [--seed] [--reset]`.
+**Descripción:** Repos `clients` (perfil vigente, posiciones, efectivo), `snapshots`, `news` (`untrusted`), `tool_calls` (truncado a 8 KB y redacción) y `sessions`. `data/clients/clients.yaml` con C001 a C006. `python -m ops.store init [--seed] [--reset]`.
 **Criterios de aceptación:**
 - [x] `init --seed` dos veces no duplica datos, e `init` sin `--reset` no borra órdenes.
 - [x] `tool_calls` redacta `*_KEY`, `*_SECRET` y `Authorization`, y trunca con la marca `truncated`.
 - [x] C002: cartera ≈ USD 60,000 según el spec.
-**Verificación:** `uv run pytest tests/unit/test_ops_repos.py -q` · `uv run python -m knowledge.ops init --seed`
-**Dependencias:** T4 · **Archivos:** `knowledge/ops.py`, `data/clients/clients.yaml`, `tests/unit/test_ops_repos.py`
+**Verificación:** `uv run pytest tests/unit/test_ops_repos.py -q` · `uv run python -m ops.store init --seed`
+**Dependencias:** T4 · **Archivos:** `ops/store.py`, `data/clients/clients.yaml`, `tests/unit/test_ops_repos.py`
 
 ### Checkpoint A
 - [ ] Todos los tests sin red en verde.
@@ -83,14 +83,14 @@ Definition of Done (todas las tareas):
 
 ### T6: Offsets exactos + clasificación de secciones ★ (M)
 **Descripción:**
-- `ingestion/sections.py` con `classify(doc)` (`section_id`, `section_kind`; reglas para 10-K, 10-Q, políticas, guías y fact sheets; la del 20-F en T8).
+- `rag/ingestion/sections.py` con `classify(doc)` (`section_id`, `section_kind`; reglas para 10-K, 10-Q, políticas, guías y fact sheets; la del 20-F en T8).
 - `chunking`: `start`/`end` al texto recortado y `section_id`/`section_kind` en `meta`.
 - `pipeline`: `chunk_version: 2` en el hash.
 **Criterios de aceptación:**
 - [x] `parsed[start:end] == text` en el 100% de los chunks del nuevo índice.
 - [x] n de `risk_factor` del 10-K vigente: AAPL 28, NVDA 27 y MSFT 8 (igual que el catálogo).
 **Verificación:** `uv run pytest tests/unit/test_sections.py tests/unit/test_chunking.py -q`
-**Dependencias:** T1 · **Archivos:** `ingestion/sections.py`, `ingestion/chunking.py`, `ingestion/pipeline.py`, `tests/unit/test_sections.py`, `tests/unit/test_chunking.py`
+**Dependencias:** T1 · **Archivos:** `rag/ingestion/sections.py`, `rag/ingestion/chunking.py`, `rag/ingestion/pipeline.py`, `tests/unit/test_sections.py`, `tests/unit/test_chunking.py`
 
 ### T7: `OpenAIEmbedder` + caché ★ (M) · requiere `OPENAI_API_KEY`
 **Descripción:** Prefijos `openai:<model>[@dims]` y `local:` en `common/embeddings.py`. Lotes de 128, reintentos, validación de salida y caché SQLite por `(model, dims, sha256)`. Se cuentan tokens y costo.
@@ -111,19 +111,19 @@ Definition of Done (todas las tareas):
 - [x] El manifest tiene 24 docs. Los sha256 de los 23 anteriores no cambian.
 - [x] `classify` del 20-F devuelve ≥ 1 `risk_factor`. El conteo real se revisa a mano y se fija en el test. *(26, aprobados el 2026-12-19)*
 - [ ] *`currency: PEN`: pasa a T14 (`config/assets.yaml`), no a la metadata de chunks.*
-**Verificación:** `uv run python -m ingestion.download && uv run python -m ingestion.parse` · comparar los sha256 · `uv run pytest tests/unit/test_sections.py -q`
-**Dependencias:** T6 · **Archivos:** `ingestion/download.py`, `config/corpus.yaml`, `ingestion/sections.py`, `ingestion/parse.py` (si hace falta), `tests/unit/test_sections.py`
+**Verificación:** `uv run python -m rag.ingestion.download && uv run python -m rag.ingestion.parse` · comparar los sha256 · `uv run pytest tests/unit/test_sections.py -q`
+**Dependencias:** T6 · **Archivos:** `rag/ingestion/download.py`, `config/corpus.yaml`, `rag/ingestion/sections.py`, `rag/ingestion/parse.py` (si hace falta), `tests/unit/test_sections.py`
 
 ### T9: Build atómico + `verify` + índice v2 con OpenAI ★ (M)
 **Descripción:**
 - `pipeline` construye en un temporal y renombra al final; registra `embedding_provider`, `tokens`, `usd_estimate`, `cache_hits` y `api_calls`.
-- `ingestion/verify.py` con los chequeos del spec (○ autobúsqueda recortable).
+- `rag/evaluation/verify.py` con los chequeos del spec (○ autobúsqueda recortable).
 - Configs de EXP-007 (local, corpus v2) y EXP-008 (`openai:text-embedding-3-small`), y construcción de ambos índices.
 **Criterios de aceptación:**
 - [ ] Índice de OpenAI construido en < 3 min, con `usd_estimate` < USD 0.05; reconstruir → 0 llamadas a la API. *(pendiente: falta OPENAI_API_KEY; reconstruir sin llamadas ya probado con API simulada)*
 - [ ] `verify` en verde en ambos índices. API simulada caída a mitad → no queda directorio de índice. *(EXP-007 y API simulada: hecho; EXP-008 espera la clave)*
-**Verificación:** `uv run python -m ingestion.pipeline experiments/EXP-008_*/config.yaml` · `uv run python -m ingestion.verify <id>` · `uv run pytest tests/unit/test_pipeline_atomic.py -q`
-**Dependencias:** T7, T8 · **Archivos:** `ingestion/pipeline.py`, `ingestion/verify.py`, `experiments/EXP-007_*/config.yaml`, `experiments/EXP-008_*/config.yaml`, `tests/unit/test_pipeline_atomic.py`
+**Verificación:** `uv run python -m rag.ingestion.pipeline rag/experiments/EXP-008_*/config.yaml` · `uv run python -m rag.evaluation.verify <id>` · `uv run pytest tests/unit/test_pipeline_atomic.py -q`
+**Dependencias:** T7, T8 · **Archivos:** `rag/ingestion/pipeline.py`, `rag/evaluation/verify.py`, `rag/experiments/EXP-007_*/config.yaml`, `rag/experiments/EXP-008_*/config.yaml`, `tests/unit/test_pipeline_atomic.py`
 
 ### Checkpoint B
 - [ ] Tests en verde; `verify` en verde; costo registrado.
@@ -135,22 +135,22 @@ Definition of Done (todas las tareas):
 
 ### T10: Mover la evaluación + catálogo con `classify` + golden v2 ★ (M)
 **Descripción:**
-- `evaluation/*.py` se mueve a `evaluation/retrieval/` (con imports y docstrings actualizados).
-- `catalog.py` usa `ingestion.sections.classify`.
-- `eval/golden/retrieval_v2.yaml` = v1 + 4 a 6 casos de BAP, con la evidencia por sección o cita literal del catálogo (○ reducible a 2).
+- `evaluation/*.py` se mueve a `rag/evaluation/` (con imports y docstrings actualizados).
+- `catalog.py` usa `rag.ingestion.sections.classify`.
+- `rag/golden/retrieval_v2.yaml` = v1 + 4 a 6 casos de BAP, con la evidencia por sección o cita literal del catálogo (○ reducible a 2).
 **Criterios de aceptación:**
 - [x] EXP-002 con golden v1 reproduce MRR@8 = 0.510 desde el nuevo módulo.
 - [x] `load_golden(v2)` resuelve todos los spans (0 evidencias sin resolver) y BAP queda en el mismo grupo/split coherente. *(6 casos BAP aprobados y u07 corregida el 2026-12-19)*
-**Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-002_multilingual-emb --split dev` · `uv run python -m evaluation.retrieval.golden eval/golden/retrieval_v2.yaml`
-**Dependencias:** T8 · **Archivos:** `evaluation/retrieval/{__init__,golden,metrics,run,catalog}.py`, `eval/golden/retrieval_v2.yaml`
+**Verificación:** `uv run python -m rag.evaluation.run rag/experiments/EXP-002_multilingual-emb --split dev` · `uv run python -m rag.evaluation.golden rag/golden/retrieval_v2.yaml`
+**Dependencias:** T8 · **Archivos:** `rag/evaluation/{__init__,golden,metrics,run,catalog}.py`, `rag/golden/retrieval_v2.yaml`
 
 ### T11: Filtros explícitos + `query_en` + `to_fragments` ★ (M)
-**Descripción:** `Retriever.search(query, query_en, filters)` con semántica de exclusión (RT-4); densa con `query` y BM25 con `query_en`; `retrieval/fragments.py` con citas `S1..Sn` (RT-1). Se borra `IndexView.vectors`.
+**Descripción:** `Retriever.search(query, query_en, filters)` con semántica de exclusión (RT-4); densa con `query` y BM25 con `query_en`; `rag/retrieval/fragments.py` con citas `S1..Sn` (RT-1). Se borra `IndexView.vectors`.
 **Criterios de aceptación:**
 - [x] `ticker=AAPL` conserva políticas y quita MSFT; `section_kind` es estricto; `latest` elige el 10-K 2026.
 - [x] Los fragmentos traen `cite`, título, sección, periodo y URL, en orden de rango.
 **Verificación:** `uv run pytest tests/unit/test_retrieval_filters.py tests/unit/test_fragments.py -q`
-**Dependencias:** T9, T10 · **Archivos:** `retrieval/pipeline.py`, `retrieval/query_filters.py`, `retrieval/fragments.py`, `retrieval/index.py`, `tests/unit/test_retrieval_filters.py`, `tests/unit/test_fragments.py`
+**Dependencias:** T9, T10 · **Archivos:** `rag/retrieval/pipeline.py`, `rag/retrieval/query_filters.py`, `rag/retrieval/fragments.py`, `rag/retrieval/index.py`, `tests/unit/test_retrieval_filters.py`, `tests/unit/test_fragments.py`
 
 ### T12: Abstención por índice + degradación a BM25 + caché de consultas ★ (S)
 **Descripción:** τ por `index_id` desde `config/runtime.yaml` (RT-2, sin τ por defecto). Si la etapa densa falla, BM25 perezoso con `degraded=True` y sin abstención. LRU de embeddings de consulta.
@@ -158,7 +158,7 @@ Definition of Done (todas las tareas):
 - [x] Confianza < τ → `abstain`; τ ausente → error al cargar.
 - [x] Etapa densa que lanza error → resultados BM25, `degraded=True` y `trace.errors` no vacío.
 **Verificación:** `uv run pytest tests/unit/test_retrieval_resilience.py -q`
-**Dependencias:** T11 · **Archivos:** `retrieval/pipeline.py`, `config/runtime.yaml`, `tests/unit/test_retrieval_resilience.py`
+**Dependencias:** T11 · **Archivos:** `rag/retrieval/pipeline.py`, `config/runtime.yaml`, `tests/unit/test_retrieval_resilience.py`
 
 ### T13: Experimentos y adopción ★/○ (M) · gasto en API < USD 1
 **Descripción:**
@@ -168,8 +168,8 @@ Definition of Done (todas las tareas):
 **Criterios de aceptación:**
 - [x] Decisión registrada con ΔMRR e IC95, lista fixed/broken, p95 de latencia y costo. *(EXP-007 adoptado; EXP-008 y EXP-013 sin medir por falta de clave y de cuota)*
 - [x] `runtime.yaml` con `index_id`, cfg y τ de la config adoptada. *(EXP-007, τ 0.5129)*
-**Verificación:** `uv run python -m evaluation.retrieval.run experiments/EXP-008_* --split dev` · revisar `LEADERBOARD.md`
-**Dependencias:** T12 · **Archivos:** `experiments/EXP-00{7..11}_*/{config.yaml,NOTES.md}`, `experiments/LEADERBOARD.md`, `config/runtime.yaml`
+**Verificación:** `uv run python -m rag.evaluation.run rag/experiments/EXP-008_* --split dev` · revisar `LEADERBOARD.md`
+**Dependencias:** T12 · **Archivos:** `rag/experiments/EXP-00{7..11}_*/{config.yaml,NOTES.md}`, `rag/experiments/LEADERBOARD.md`, `config/runtime.yaml`
 
 ### Checkpoint C
 - [ ] Config adoptada no inferior a EXP-002 (o la desviación documentada).
@@ -228,7 +228,7 @@ Definition of Done: la misma de arriba.
 **Criterios de aceptación:**
 - [x] `orders.bought_today(client_id, day)` usa el día de mercado (America/New_York) y excluye fallidas y canceladas; `orders.committed(client_id)` devuelve las enviadas y aún no ejecutadas.
 - [x] `clients.apply_fill(ticket_id, price)` actualiza posición, costo promedio y efectivo en una transacción; la segunda llamada no hace nada; sin orden `filled` lanza error.
-**Verificación:** `uv run pytest tests/unit/test_ops_portfolio.py -q` · **Dependencias:** ninguna · **Archivos:** `knowledge/ops.py`, `tests/unit/test_ops_portfolio.py`
+**Verificación:** `uv run pytest tests/unit/test_ops_portfolio.py -q` · **Dependencias:** ninguna · **Archivos:** `ops/store.py`, `tests/unit/test_ops_portfolio.py`
 
 ### T18: Motor de reglas y parámetros con cita ★ (M)
 **Criterios de aceptación:**
@@ -307,3 +307,15 @@ Definition of Done: la misma de arriba.
 
 ### Checkpoint G: fin de la ola 2
 - [ ] Success criteria de los 3 specs marcados → spec del evaluador.
+
+---
+## Ola 3: evaluador
+### T30: Agente evaluador ★ (M)
+- [x] Set `e2e_v1` de 29 casos, con los tres escenarios del reto.
+- [x] Cinco métricas y puerta de seguridad; exporta JSON y CSV.
+- [x] Corrida completa con Claude y juez Gemini.
+**Verificación:** `uv run pytest tests/unit/test_evaluator.py -q` · `uv run python -m evaluator` · **Spec:** `docs/specs/SPEC-evaluator.md`
+
+### T31: Búsqueda con la consulta en los dos idiomas ○ (S)
+- [ ] Experimento en dev: etapa densa con `consulta` y `consulta_en`, τ recalibrado y comparación pareada contra EXP-007. Adoptar solo si mejora sin subir las respuestas indebidas.
+**Dependencias:** T30 · **Archivos:** `rag/retrieval/pipeline.py`, `rag/experiments/`

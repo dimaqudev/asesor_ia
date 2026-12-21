@@ -1,4 +1,4 @@
-"""Golden sets and catalog (evaluation/retrieval): v1 stays frozen inside v2, new cases are marked for review, and
+"""Golden sets and catalog (rag/evaluation): v1 stays frozen inside v2, new cases are marked for review, and
 evidence is resolved by structure (section ids, literal quotes), never trusted as written."""
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import pytest
 import yaml
 
 from common.paths import GOLDEN
-from evaluation.retrieval import catalog, golden, run
-from evaluation.retrieval.golden import Resolver, load_golden, split_for
-from ingestion import parse
-from ingestion.parse import ParsedDoc, Section
+from rag.evaluation import catalog, golden, run
+from rag.evaluation.golden import Resolver, load_golden, split_for
+from rag.ingestion import parse
+from rag.ingestion.parse import ParsedDoc, Section
 
 V1, V2 = GOLDEN / "retrieval_v1.yaml", GOLDEN / "retrieval_v2.yaml"
 
@@ -84,7 +84,7 @@ def test_parent_comparison_only_uses_the_same_golden(tmp_path):
 @pytest.fixture(scope="module")
 def corpus():
     if not (parse.PARSED / "manifest.json").exists():
-        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run ingestion.parse)")
+        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run rag.ingestion.parse)")
 
 
 @pytest.mark.parametrize("path", [V1, V2], ids=["v1", "v2"])

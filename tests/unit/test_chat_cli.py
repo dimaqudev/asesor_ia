@@ -26,3 +26,21 @@ async def test_chat_session_with_an_order(tmp_path, monkeypatch, capsys):
     assert "orden filled (simulada)" in out and "Orden ejecutada (simulada)." in out
     assert "LangSmith: apagado" in out
     get_settings.cache_clear()
+
+
+async def test_switching_client_and_bad_commands(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    get_settings.cache_clear()
+    llm = ScriptedChatClient(["Respuesta."])
+    monkeypatch.setattr(chat, "open_advisor", functools.partial(chat.open_advisor, chat_client=llm))
+    inputs = iter(["/traza", "/cliente", "/cliente C999", "/cliente c003", "/sesion", "/otro", "/salir"])
+
+    async def fake_ask(prompt):
+        return next(inputs)
+    monkeypatch.setattr(chat, "ask", fake_ask)
+    assert await chat.main(["--db", str(tmp_path / "ops.db"), "--kb", "offline"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("uso: /cliente C003") == 2                    # no id, unknown id
+    assert "con C003" in out and "cliente C003" in out.split("nueva sesión")[-1]
+    assert "Respuesta." in out                                     # an unknown /command is a message to the agent
+    get_settings.cache_clear()

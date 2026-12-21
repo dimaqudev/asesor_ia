@@ -20,8 +20,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
 from advisor.policy.rules import PolicyRules, Source
-from knowledge.ops import Client, Profile
 from knowledge.repo import Company
+from ops.store import Client, Profile
 
 Verdict = Literal["suitable", "not_suitable", "needs_human_review", "cannot_evaluate"]
 Status = Literal["pass", "warn", "fail", "review", "not_evaluated"]

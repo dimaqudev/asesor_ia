@@ -1,4 +1,4 @@
-"""Chunking (ingestion/chunking.py): exact offsets (C4) and section metadata from `classify` (C3).
+"""Chunking (rag/ingestion/chunking.py): exact offsets (C4) and section metadata from `classify` (C3).
 
 Exact offsets matter because evaluation and citations map chunks back to golden spans by (start, end): with v1
 offsets the span still covered the whitespace stripped from the text. The corpus test checks 100% of the chunks
@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import pytest
 
-from ingestion import chunking, parse, pipeline
-from ingestion.chunking import chunk_document
-from ingestion.parse import Line, ParsedDoc, Section
-from ingestion.sections import classify
+from rag.ingestion import chunking, parse, pipeline
+from rag.ingestion.chunking import chunk_document
+from rag.ingestion.parse import Line, ParsedDoc, Section
+from rag.ingestion.sections import classify
 
 CONFIGS = [
     {"chunker": "fixed", "chunk_size": 1000, "overlap": 0},
@@ -105,7 +105,7 @@ def test_chunk_version_is_part_of_the_index_id(monkeypatch):
 @pytest.fixture(scope="module")
 def corpus() -> list[ParsedDoc]:
     if not (parse.PARSED / "manifest.json").exists():
-        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run ingestion.parse)")
+        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run rag.ingestion.parse)")
     return parse.load_all_parsed()
 
 

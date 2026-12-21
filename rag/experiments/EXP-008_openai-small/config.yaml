@@ -1,0 +1,22 @@
+id: EXP-008
+name: openai-small
+parent: EXP-007_corpus-v2
+hypothesis: >
+  OpenAI text-embedding-3-small (API, 1536 dims, multilingual) instead of local embeddinggemma-300m. Decides the
+  production model: adopted if non-inferior to EXP-007 (lower bound of the 95% CI of ΔMRR@8 > -0.05), since it
+  removes the 7-minute CPU embedding step and the ONNX model from the serving image. Only change vs EXP-007:
+  embedding_model. Expected cost of the build < USD 0.05; rebuilding is free (embedding cache).
+golden: rag/golden/retrieval_v2.yaml
+ingestion:
+  chunker: fixed
+  chunk_size: 1000
+  overlap: 0
+  contextual_header: false
+  embedding_model: openai:text-embedding-3-small
+retrieval:
+  top_k: 8
+  candidates: 24
+  dense: true
+  lexical: false
+  rerank_model: null
+  metadata_filter: false

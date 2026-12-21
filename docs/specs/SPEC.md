@@ -5,7 +5,7 @@
 | Estado | Borrador v0.1 — diseño, sin código nuevo |
 | Fecha | 2026-12-18 |
 | Fuente de verdad | Este documento. Cada decisión cerrada lleva **[D]**; cada decisión abierta lleva **[A-n]** y está en §15 |
-| Lo que ya existe | Ingesta, índice y evaluación de búsqueda (`ingestion/`, `retrieval/`, `evaluation/`, `experiments/`) |
+| Lo que ya existe | Ingesta, índice y evaluación de búsqueda (`rag/ingestion/`, `rag/retrieval/`, `evaluation/`, `rag/experiments/`) |
 
 ---
 

@@ -5,20 +5,20 @@
 | Módulo | `retrieval` · depende de `knowledge-index` · ola 1 |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
 | Estado | Borrador, requiere aprobación |
-| Código existente | `retrieval/` (index, stages, query_filters, pipeline), `evaluation/` (golden, metrics, run, catalog) |
+| Código existente | `rag/retrieval/` (index, stages, query_filters, pipeline), `evaluation/` (golden, metrics, run, catalog) |
 
 ## Objective
 Darle al agente una búsqueda documental **con citas, abstención calibrada y degradación segura**, y decidir con métricas qué configuración se usa (embeddings por API frente a local, filtros, rerank). Es la base de la tool `buscar_conocimiento`, de la métrica M1 y del guardrail "no tengo información suficiente".
 
 ## Interface
 ```python
-# retrieval/pipeline.py
+# rag/retrieval/pipeline.py
 Retriever(index_id, cfg).search(query: str, query_en: str | None = None,
                                 filters: Filters | None = None) -> RetrievalResult
 Filters = {ticker?: str, doc_type?: str, section_kind?: str, latest?: bool}
 RetrievalResult: hits, confidence, abstain: bool, degraded: bool, trace
 
-# retrieval/fragments.py
+# rag/retrieval/fragments.py
 to_fragments(result) -> list[Fragment]   # [{cite: "S1", chunk_id, doc_id, title, section, page,
                                          #   period_end, url, text}]
 
@@ -37,7 +37,7 @@ retrieval: {index_id: ..., cfg: {...}, tau: 0.xx, tau_source: "EXP-0xx dev best_
 5. **Caché LRU** de embeddings de consulta (1,024 entradas).
 6. **Limpieza:**
    - Se borra `IndexView.vectors`, que no se usa.
-   - `evaluation/*.py` se mueve a `evaluation/retrieval/`.
+   - `evaluation/*.py` se mueve a `rag/evaluation/`.
    - Se quitan MLflow (`_log_mlflow`, la dependencia, `mlflow.db`, `mlruns/`) y `MLFLOW_DISABLE_AGENT_HINT`.
    - Se borra el índice de EXP-001 en disco cuando EXP-007 esté hecho.
 
@@ -67,7 +67,7 @@ retrieval: {index_id: ..., cfg: {...}, tau: 0.xx, tau_source: "EXP-0xx dev best_
 | RT-2 | `abstain` se calcula con el τ del `index_id` activo. Si falta τ para ese índice, la carga del `Retriever` falla (no hay τ por defecto silencioso) |
 | RT-3 | Ningún fallo de etapa (densa, BM25, rerank) tumba `search`. Siempre devuelve un resultado y su `trace.errors` |
 | RT-4 | Los filtros explícitos nunca **incluyen** documentos que el ticker excluiría (solo excluyen) |
-| RT-5 | `evaluation.retrieval.run` escribe `metrics.json`, `per_query.csv`, `retrievals.jsonl` y `comparison.json`, y regenera `LEADERBOARD.md`, sin MLflow |
+| RT-5 | `rag.evaluation.run` escribe `metrics.json`, `per_query.csv`, `retrievals.jsonl` y `comparison.json`, y regenera `LEADERBOARD.md`, sin MLflow |
 
 ## Testing
 | Test | Nivel | Pasa si |
@@ -94,7 +94,7 @@ retrieval: {index_id: ..., cfg: {...}, tau: 0.xx, tau_source: "EXP-0xx dev best_
 - Ninguna bloqueante.
 
 ## Implementado / desviaciones (T10 a T12 y T13 parcial, 2026-12-18)
-- **Reproducción:** EXP-002 con golden v1 da MRR@8 = 0.510 desde `evaluation.retrieval`, sin diferencias por pregunta salvo la latencia.
+- **Reproducción:** EXP-002 con golden v1 da MRR@8 = 0.510 desde `rag.evaluation`, sin diferencias por pregunta salvo la latencia.
 - **Golden v2:** los 6 casos de BAP están en `status: proposed`. Además, **u07 (agencias del BCP) parece respondible con el corpus v2**; la etiqueta no se cambió y requiere tu decisión.
 - **Filtros:** `doc_type` es estricto (el spec no lo definía). Si el agente pasa algún filtro explícito, las reglas no se aplican. Un filtro que excluye todo devuelve 0 resultados. La regla "anual" conserva el 20-F.
 - **τ:** `Retriever` falla al cargar si falta τ o si se calibró con otra fuente de confianza (`dense`, `rerank_model`). `tau=None` desactiva la abstención de forma explícita y solo lo usan la evaluación y `verify`.

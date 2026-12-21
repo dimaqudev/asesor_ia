@@ -19,7 +19,7 @@ A diferencia de `knowledge.db`, **nunca se reconstruye**: es historial y auditor
 
 ## Interface
 ```python
-# knowledge/ops.py
+# ops/store.py
 class OpsStore:
     def __init__(self, path: Path): ...          # WAL; crea el esquema si no existe
     clients: ClientsRepo        # get(id) -> Client ; profile(id) -> Profile (vigente) ; positions(id) ; cash(id)
@@ -78,8 +78,8 @@ Cualquier transición fuera de este grafo lanza `InvalidTransition`. `valid_tick
 - **Nunca:** guardar claves; borrar `tool_calls` (es auditoría).
 
 ## Success criteria
-- [x] `uv run python -m knowledge.ops init --seed` crea `data/ops.db` con 6 clientes.
-- [x] Unit tests en verde, con ≥ 90% de cobertura en `knowledge/ops.py`.
+- [x] `uv run python -m ops.store init --seed` crea `data/ops.db` con 6 clientes.
+- [x] Unit tests en verde, con ≥ 90% de cobertura en `ops/store.py`.
 
 ## Implementado (T4/T5): desviaciones respecto al esquema §4.2
 - Tablas y columnas añadidas: `meta(schema_version)`, `orders.actor/error/updated_at`, auditoría `order_events` (cada transición: de, a, quién, cuándo), `news.untrusted CHECK (=1)`, `tool_calls.truncated`, `CHECK` de estados e índices.

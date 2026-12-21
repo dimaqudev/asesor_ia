@@ -10,7 +10,7 @@ Two properties make it safe to rebuild at any time:
   atomic      it writes a temporary file next to the target and renames it at the end, so readers never see a
               half-built database and a failed build leaves the previous one in place. ops.db is never touched
               (CD-5).
-No LLM is involved (CD-1): sections come from ingestion.sections.classify (the ONE definition of section_kind),
+No LLM is involved (CD-1): sections come from rag.ingestion.sections.classify (the ONE definition of section_kind),
 identity from config/corpus.yaml + config/assets.yaml, numbers from the cached SEC companyfacts (knowledge.xbrl
 downloads them; the build itself never uses the network), ETF facts from config/etf_facts.yaml with literal quotes
 checked against the parsed fact sheet.
@@ -36,9 +36,9 @@ import yaml
 
 from common.hashing import sha256_bytes, stable_hash
 from common.paths import CONFIG, DATA, PARSED, ROOT
-from ingestion.parse import Line, ParsedDoc, Section
-from ingestion.sections import classify
 from knowledge.xbrl import XBRL_DIR, fiscal_quarter_of, load_metrics, load_xbrl_manifest, normalise
+from rag.ingestion.parse import Line, ParsedDoc, Section
+from rag.ingestion.sections import classify
 
 KNOWLEDGE_DB = DATA / "knowledge.db"
 SCHEMA = Path(__file__).with_name("schema_knowledge.sql")
@@ -46,7 +46,8 @@ SCHEMA_VERSION = "1"
 SEC_FORMS = ("10-K", "10-Q", "20-F")
 RISK_SIMILARITY = 0.9   # normalised-title similarity for "the same risk factor" across consecutive 10-Ks
 # Code whose behaviour shapes the database: a change here must trigger a rebuild even with the same data.
-CODE_INPUTS = (SCHEMA, Path(__file__), Path(__file__).with_name("xbrl.py"), ROOT / "ingestion" / "sections.py")
+CODE_INPUTS = (SCHEMA, Path(__file__), Path(__file__).with_name("xbrl.py"),
+               ROOT / "rag" / "ingestion" / "sections.py")
 
 
 class BuildError(RuntimeError):
@@ -70,12 +71,12 @@ def _yaml(path: Path) -> dict:
 def _parsed_ids(parsed_dir: Path) -> list[str]:
     manifest = parsed_dir / "manifest.json"
     if not manifest.exists():
-        raise BuildError(f"no parsed corpus at {parsed_dir} (run ingestion.parse or set ASESORIA_CORPUS_DIR)")
+        raise BuildError(f"no parsed corpus at {parsed_dir} (run rag.ingestion.parse or set ASESORIA_CORPUS_DIR)")
     return json.loads(manifest.read_text(encoding="utf-8"))["documents"]
 
 
 def load_parsed(parsed_dir: Path, doc_id: str) -> ParsedDoc:
-    """Same as ingestion.parse.load_parsed, but from an explicit directory (tests build from fixtures)."""
+    """Same as rag.ingestion.parse.load_parsed, but from an explicit directory (tests build from fixtures)."""
     d = json.loads((parsed_dir / f"{doc_id}.json").read_text(encoding="utf-8"))
     d["lines"] = [Line(*ln) for ln in d["lines"]]
     d["sections"] = [Section(**s) for s in d["sections"]]

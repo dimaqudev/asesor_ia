@@ -59,7 +59,8 @@ from api.schemas import (
 from common import tracing
 from common.settings import get_settings
 from knowledge import catalog
-from knowledge.ops import (
+from knowledge.repo import Company, KnowledgeRepo, NoData
+from ops.store import (
     OPS_DB,
     InvalidClientData,
     OpsStore,
@@ -71,9 +72,8 @@ from knowledge.ops import (
     market_day,
     seed_clients,
 )
-from knowledge.repo import Company, KnowledgeRepo, NoData
-from retrieval.fragments import to_fragments
-from retrieval.query_filters import Filters
+from rag.retrieval.fragments import to_fragments
+from rag.retrieval.query_filters import Filters
 
 STATIC = Path(__file__).with_name("static")
 # Windows may map .js to text/plain in the registry, and browsers refuse such a module.

@@ -17,3 +17,6 @@ data/*.db-*
 
 # git worktrees of parallel agents
 .claude/worktrees/
+
+# the evaluator starts its own advisor with a scratch ops.db inside the run folder
+evaluator/results/*/ops.db*

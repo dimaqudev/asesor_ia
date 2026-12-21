@@ -9,14 +9,13 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import yaml
 
-from knowledge import ops
-from knowledge.ops import (
+from common.redaction import REDACTED, redact
+from ops import store as ops
+from ops.store import (
     CLIENTS_YAML,
     MAX_RESULT_BYTES,
-    REDACTED,
     OpsStore,
     UnknownClient,
-    redact,
     reset_db,
     seed_clients,
 )

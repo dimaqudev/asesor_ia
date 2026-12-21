@@ -1,13 +1,13 @@
-# Retrieval configuration served at runtime (read by retrieval.pipeline.Retriever.from_runtime).
+# Retrieval configuration served at runtime (read by rag.retrieval.pipeline.Retriever.from_runtime).
 #
 # Adopted on 2026-12-19 (local embeddings): no API provider could be measured with the keys available, so EXP-008 and
-# EXP-013 stay ready to run. See experiments/EXP-007_corpus-v2/NOTES.md.
+# EXP-013 stay ready to run. See rag/experiments/EXP-007_corpus-v2/NOTES.md.
 #
 # tau belongs to this index_id and scoring setup only. Recalibrate it on dev whenever either changes: cosine scales
 # differ between embedding models. The Retriever refuses to load an index that has no tau here.
 retrieval:
   provisional: false
-  index_id: idx_b14fc7c0cb11        # EXP-007: uv run python -m ingestion.pipeline experiments/EXP-007_corpus-v2/config.yaml
+  index_id: idx_b14fc7c0cb11        # EXP-007: uv run python -m rag.ingestion.pipeline rag/experiments/EXP-007_corpus-v2/config.yaml
   cfg:
     top_k: 8
     candidates: 24

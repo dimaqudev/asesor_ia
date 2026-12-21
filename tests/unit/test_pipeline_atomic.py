@@ -1,4 +1,4 @@
-"""Index build (ingestion/pipeline.py): atomic publish (KI-2), cost in the manifest, cached rebuilds (KI-1).
+"""Index build (rag/ingestion/pipeline.py): atomic publish (KI-2), cost in the manifest, cached rebuilds (KI-1).
 
 The OpenAI path is exercised end to end against a mocked API (`respx`), with a synthetic corpus, a temporary
 artifacts folder and an embedded Qdrant in tmp_path: no network, no key, no corpus needed.
@@ -16,8 +16,8 @@ import respx
 from common import emb_cache, embeddings
 from common import settings as settings_mod
 from common.embeddings import EmbeddingError
-from ingestion import pipeline
-from ingestion.parse import Line, ParsedDoc, Section
+from rag.ingestion import pipeline
+from rag.ingestion.parse import Line, ParsedDoc, Section
 
 URL = "https://api.openai.com/v1/embeddings"
 MODEL = "openai:text-embedding-3-small"

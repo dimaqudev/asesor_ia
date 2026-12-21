@@ -11,8 +11,8 @@ import yaml
 
 from common.paths import POLICIES, ROOT
 from knowledge.repo import Company, NoData, UnknownTicker
-from retrieval.index import IndexedChunk
-from retrieval.pipeline import Hit, RetrievalResult
+from rag.retrieval.index import IndexedChunk
+from rag.retrieval.pipeline import Hit, RetrievalResult
 
 TITLES = {"politica_perfiles_riesgo": "Política de Perfiles de Riesgo",
           "politica_limites_concentracion": "Política de Límites de Concentración",

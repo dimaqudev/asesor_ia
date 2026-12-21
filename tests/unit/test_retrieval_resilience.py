@@ -8,10 +8,10 @@ import yaml
 from test_retrieval_filters import build_toy_index
 
 from common.paths import EXPERIMENTS
-from retrieval import pipeline, stages
-from retrieval.fragments import DEGRADED_NOTICE, to_fragments
-from retrieval.pipeline import MissingTau, Retriever
-from retrieval.query_filters import Filters
+from rag.retrieval import pipeline, stages
+from rag.retrieval.fragments import DEGRADED_NOTICE, to_fragments
+from rag.retrieval.pipeline import MissingTau, Retriever
+from rag.retrieval.query_filters import Filters
 
 Q = "supply chain currency risk"
 

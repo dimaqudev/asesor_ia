@@ -76,7 +76,7 @@ def flush(timeout_ms: int = 5000) -> None:
 
 
 def _json(value: Any) -> str:
-    from knowledge.ops import redact
+    from common.redaction import redact
     try:
         text = json.dumps(redact(value), ensure_ascii=False, default=str)
     except (TypeError, ValueError):

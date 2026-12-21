@@ -1,4 +1,4 @@
-"""ingestion/verify.py: a clean index passes every check; each kind of corruption fails its own check (exit 1).
+"""rag/evaluation/verify.py: a clean index passes every check; each kind of corruption fails its own check (exit 1).
 
 Uses a tiny synthetic index built by the real pipeline with a fake embedder, in tmp_path (no corpus, no model).
 """
@@ -11,8 +11,9 @@ import zlib
 import numpy as np
 import pytest
 
-from ingestion import pipeline, verify
-from ingestion.parse import Line, ParsedDoc, Section
+from rag.evaluation import verify
+from rag.ingestion import pipeline
+from rag.ingestion.parse import Line, ParsedDoc, Section
 
 
 def make_doc(doc_id: str, ticker: str | None, doc_type: str, n_paragraphs: int = 6) -> ParsedDoc:

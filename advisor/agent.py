@@ -23,7 +23,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 import yaml
 from agent_framework import Agent, AgentSession, Content, Message
@@ -40,12 +40,12 @@ from advisor.validator import DISCLAIMER, validate
 from common import tracing
 from common.hashing import stable_hash
 from common.paths import CONFIG, DATA, INDEXES
-from knowledge.ops import OpsStore, from_iso
+from ops.store import OpsStore, from_iso
 
 log = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).with_name("prompts") / "advisor_v1.md"
-MAX_TOOL_CALLS = 12
+MAX_TOOL_CALLS = 16        # an opportunity analysis of three assets needs about 13
 TURN_BUDGET_S = 90.0
 MAX_OUTPUT_TOKENS = 4096          # per model call; the Anthropic client's own default (1024) cuts long answers
 LLM_RETRIES = 2
@@ -165,6 +165,46 @@ def _deny(p: _Pending, note: str) -> Message:
 def _usage(resp: Any) -> tuple[int, int]:
     u = getattr(resp, "usage_details", None) or {}
     return int(u.get("input_token_count") or 0), int(u.get("output_token_count") or 0)
+
+
+@dataclass
+class _Usage:
+    """Tokens of every model call of one turn."""
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+    def add(self, resp: Any) -> None:
+        i, o = _usage(resp)
+        self.tokens_in, self.tokens_out = self.tokens_in + i, self.tokens_out + o
+
+    def usd(self, per_mtok: dict | None) -> float | None:
+        if not per_mtok:
+            return None
+        return round(self.tokens_in / 1e6 * float(per_mtok.get("input", 0))
+                     + self.tokens_out / 1e6 * float(per_mtok.get("output", 0)), 6)
+
+
+class _Reply(NamedTuple):
+    reply: str
+    citations: list[dict]
+    warnings: list[str]
+    kind: Kind
+
+
+def _final_text(resp: Any, ctx: TurnContext) -> str:
+    text = resp.text or ""
+    if resp.finish_reason == "length":
+        # the user must know the answer is incomplete; a list marker left alone is noise
+        text = f"{re.sub(r'\n[ \t]*(?:[-*•]|\d+[.)])[ \t]*$', '', text.rstrip())}\n\n{CUT_NOTE}".strip()
+        ctx.warnings.append("respuesta cortada por el límite de tokens de salida")
+    return text
+
+
+def _error_reply(error: str) -> _Reply:
+    reply = ("La respuesta tardó demasiado y se interrumpió. Intenta con una pregunta más acotada."
+             if error.startswith("turn_timeout") else
+             "No pude completar la respuesta por un error técnico. Intenta de nuevo en un momento.")
+    return _Reply(f"{reply}\n\n{DISCLAIMER}", [], [error], "error")
 
 
 def load_advisor_config() -> dict:
@@ -407,60 +447,15 @@ class Advisor:
                           budget_s=self.turn_budget_s)
         token = set_current(ctx)
         t0 = time.perf_counter()
-        tokens_in = tokens_out = 0
+        usage = _Usage()
         snapshot = sess.maf.to_dict()
         pending: PendingApproval | None = None
         error: str | None = None
         text = ""
         try:
-            message = await prepare()
-            resp = None
-            for attempt in range(self.llm_retries + 1):
-                try:
-                    resp = await asyncio.wait_for(self.agent.run(message, session=sess.maf), self.turn_budget_s)
-                    break
-                except TimeoutError as e:
-                    error = "turn_timeout"
-                    sp.fail(f"el turno superó {self.turn_budget_s:g} s", e, code="turn_timeout")
-                    break
-                except Exception as e:  # noqa: BLE001 - LLM or framework failure
-                    order_ran = ORDER_TOOL in ctx.tools_used
-                    if attempt < self.llm_retries and _retryable(e) and not order_ran:
-                        log.warning("LLM call failed (%s), retrying", type(e).__name__)
-                        sp.span.add_event("llm_retry", {"attempt": attempt + 1,
-                                                        "error": f"{type(e).__name__}: {e}"[:500]})
-                        sp.span.record_exception(e)
-                        sess.maf = AgentSession.from_dict(snapshot)
-                        await asyncio.sleep(0.5 * (attempt + 1))
-                        continue
-                    log.exception("turn failed")
-                    error = f"model_error: {type(e).__name__}"
-                    sp.fail(f"{type(e).__name__}: {e}", e, code="model_error")
-                    break
+            resp, error = await self._call_model(sess, await prepare(), ctx, sp, snapshot)
             if resp is not None:
-                i, o = _usage(resp)
-                tokens_in, tokens_out = tokens_in + i, tokens_out + o
-                for _ in range(3):                       # auto-rejections give the model a chance to recover
-                    keep, rejected, reasons = self._screen(sess, resp, ctx)
-                    if not rejected:
-                        break
-                    note = Content.from_text(SYSTEM_NOTE + "Orden rechazada automáticamente, el usuario no la vio: "
-                                             + "; ".join(reasons) + ". Usa preparar_orden y sus argumentos exactos.")
-                    resp = await asyncio.wait_for(self.agent.run(Message("user", [*rejected, note]),
-                                                                 session=sess.maf), self.turn_budget_s)
-                    i, o = _usage(resp)
-                    tokens_in, tokens_out = tokens_in + i, tokens_out + o
-                else:
-                    keep = []
-                text = resp.text or ""
-                if resp.finish_reason == "length":
-                    # the user must know the answer is incomplete; a list marker left alone is noise
-                    text = f"{re.sub(r'\n[ \t]*(?:[-*•]|\d+[.)])[ \t]*$', '', text.rstrip())}\n\n{CUT_NOTE}".strip()
-                    ctx.warnings.append("respuesta cortada por el límite de tokens de salida")
-                if keep:
-                    req = keep[0]
-                    pending = self._pending_view(req)
-                    sess.pending[req.id] = _Pending(req, pending.ticket_id, pending.expires_at)
+                text, pending = await self._settle(sess, resp, ctx, usage)
         except TimeoutError as e:
             error = "turn_timeout"
             sp.fail(f"el turno superó {self.turn_budget_s:g} s", e, code="turn_timeout")
@@ -473,39 +468,91 @@ class Advisor:
 
         if error:
             sess.maf = AgentSession.from_dict(snapshot) if pending is None else sess.maf
-            reply = ("No pude completar la respuesta por un error técnico. Intenta de nuevo en un momento."
-                     if not error.startswith("turn_timeout") else
-                     "La respuesta tardó demasiado y se interrumpió. Intenta con una pregunta más acotada.")
-            v_reply, citations, warnings, kind = f"{reply}\n\n{DISCLAIMER}", [], [error], "error"
+            out = _error_reply(error)
         else:
-            if pending and not text.strip():
-                text = f"Preparé la orden: {pending.summary}. Confírmala o recházala en la interfaz."
-            with tracing.span("validate", "chain", inputs={"reply": text}) as vs:
-                v = validate(text, ctx)
-                vs.set(warnings=v.warnings or None, insufficient=v.insufficient,
-                       citations=",".join(c["id"] for c in v.citations) or None)
-                vs.outputs({"reply": v.reply})
-            v_reply, citations, warnings = v.reply, v.citations, v.warnings
-            kind = ("pending_approval" if pending else "order_result" if ctx.order or decision_ticket
-                    else "insufficient_evidence" if v.insufficient else "answer")
+            out = self._validated(text, pending, ctx, decision_ticket)
+        return self._finish(sess, ctx, log_message, decision_ticket, pending, out, usage, t0, sp)
+
+    async def _call_model(self, sess: _Session, message: Message, ctx: TurnContext, sp: tracing.Traced,
+                          snapshot: dict) -> tuple[Any, str | None]:
+        """Run the agent -> (response, error). A transient LLM failure is retried from the session as it was before
+        the turn, but never once an order went out."""
+        for attempt in range(self.llm_retries + 1):
+            try:
+                return await asyncio.wait_for(self.agent.run(message, session=sess.maf), self.turn_budget_s), None
+            except TimeoutError as e:
+                sp.fail(f"el turno superó {self.turn_budget_s:g} s", e, code="turn_timeout")
+                return None, "turn_timeout"
+            except Exception as e:  # noqa: BLE001 - LLM or framework failure
+                if attempt < self.llm_retries and _retryable(e) and ORDER_TOOL not in ctx.tools_used:
+                    log.warning("LLM call failed (%s), retrying", type(e).__name__)
+                    sp.span.add_event("llm_retry", {"attempt": attempt + 1,
+                                                    "error": f"{type(e).__name__}: {e}"[:500]})
+                    sp.span.record_exception(e)
+                    sess.maf = AgentSession.from_dict(snapshot)
+                    await asyncio.sleep(0.5 * (attempt + 1))
+                    continue
+                log.exception("turn failed")
+                sp.fail(f"{type(e).__name__}: {e}", e, code="model_error")
+                return None, f"model_error: {type(e).__name__}"
+        return None, None
+
+    async def _settle(self, sess: _Session, resp: Any, ctx: TurnContext,
+                      usage: _Usage) -> tuple[str, PendingApproval | None]:
+        """Auto-reject the approval requests the user must not see (the model gets a chance to recover), then keep
+        at most one order for the user -> (final text, pending approval)."""
+        usage.add(resp)
+        for _ in range(3):
+            keep, rejected, reasons = self._screen(sess, resp, ctx)
+            if not rejected:
+                break
+            note = Content.from_text(SYSTEM_NOTE + "Orden rechazada automáticamente, el usuario no la vio: "
+                                     + "; ".join(reasons) + ". Usa preparar_orden y sus argumentos exactos.")
+            resp = await asyncio.wait_for(self.agent.run(Message("user", [*rejected, note]), session=sess.maf),
+                                          self.turn_budget_s)
+            usage.add(resp)
+        else:
+            keep = []
+        text = _final_text(resp, ctx)
+        if not keep:
+            return text, None
+        req = keep[0]
+        pending = self._pending_view(req)
+        sess.pending[req.id] = _Pending(req, pending.ticket_id, pending.expires_at)
+        return text, pending
+
+    def _validated(self, text: str, pending: PendingApproval | None, ctx: TurnContext,
+                   decision_ticket: str | None) -> _Reply:
+        if pending and not text.strip():
+            text = f"Preparé la orden: {pending.summary}. Confírmala o recházala en la interfaz."
+        with tracing.span("validate", "chain", inputs={"reply": text}) as vs:
+            v = validate(text, ctx)
+            vs.set(warnings=v.warnings or None, insufficient=v.insufficient,
+                   citations=",".join(c["id"] for c in v.citations) or None)
+            vs.outputs({"reply": v.reply})
+        kind: Kind = ("pending_approval" if pending else "order_result" if ctx.order or decision_ticket
+                      else "insufficient_evidence" if v.insufficient else "answer")
+        return _Reply(v.reply, v.citations, v.warnings, kind)
+
+    def _finish(self, sess: _Session, ctx: TurnContext, log_message: str, decision_ticket: str | None,
+                pending: PendingApproval | None, out: _Reply, usage: _Usage, t0: float,
+                sp: tracing.Traced) -> TurnResult:
+        """Record the turn (trace, session, ops.db) and build its result."""
         order = self._order_view(ctx, decision_ticket)
-        warnings = [*ctx.warnings, *warnings, *(f"orden bloqueada: {b}" for b in ctx.blocked_orders)]
+        warnings = [*ctx.warnings, *out.warnings, *(f"orden bloqueada: {b}" for b in ctx.blocked_orders)]
         ms = round((time.perf_counter() - t0) * 1000, 1)
-        usd = None
-        if self.usd_per_mtok:
-            usd = round(tokens_in / 1e6 * float(self.usd_per_mtok.get("input", 0))
-                        + tokens_out / 1e6 * float(self.usd_per_mtok.get("output", 0)), 6)
-        sp.usage(tokens_in, tokens_out)
+        usd = usage.usd(self.usd_per_mtok)
+        sp.usage(usage.tokens_in, usage.tokens_out)
         sp.set(ms=ms, usd_estimate=usd, tool_calls=len(ctx.tools_used), tools=",".join(ctx.tools_used) or None)
         sess.turn = ctx.turn
         self._save(sess)
         self.store.turns.add(trace_id=ctx.trace_id, session_id=sess.session_id, turn=ctx.turn,
-                             client_id=sess.client_id, message=log_message, reply=v_reply, kind=kind,
-                             citations=citations, model=self.model, prompt_hash=self.prompt_hash,
-                             index_id=self.index_id, kb_hash=self.kb_hash, input_tokens=tokens_in,
-                             output_tokens=tokens_out, ms=ms, usd_estimate=usd, warnings=warnings)
-        return TurnResult(trace_id=ctx.trace_id, kind=kind, reply=v_reply,
-                          citations=[Citation(**c) for c in citations], pending=pending, order=order,
+                             client_id=sess.client_id, message=log_message, reply=out.reply, kind=out.kind,
+                             citations=out.citations, model=self.model, prompt_hash=self.prompt_hash,
+                             index_id=self.index_id, kb_hash=self.kb_hash, input_tokens=usage.tokens_in,
+                             output_tokens=usage.tokens_out, ms=ms, usd_estimate=usd, warnings=warnings)
+        return TurnResult(trace_id=ctx.trace_id, kind=out.kind, reply=out.reply,
+                          citations=[Citation(**c) for c in out.citations], pending=pending, order=order,
                           degraded=sorted(ctx.degraded), warnings=warnings, otel_trace_id=tracing.current_trace_id())
 
     def _order_view(self, ctx: TurnContext, decision_ticket: str | None) -> OrderView | None:
@@ -528,7 +575,7 @@ def pick_kb(choice: str) -> str:
     if choice != "auto":
         return choice
     try:
-        from retrieval.pipeline import load_runtime
+        from rag.retrieval.pipeline import load_runtime
         built = (DATA / "knowledge.db").exists() and (INDEXES / str(load_runtime().get("index_id"))).exists()
     except Exception:  # noqa: BLE001
         built = False
@@ -547,13 +594,13 @@ async def open_advisor(settings=None, store: OpsStore | None = None, *, market: 
     from agent_framework_anthropic import AnthropicClient
 
     from common.settings import get_settings
-    from retrieval.pipeline import load_runtime
+    from rag.retrieval.pipeline import load_runtime
 
     s = settings or get_settings()
     client = chat_client or AnthropicClient(model=s.anthropic_chat_model, api_key=s.require("anthropic_api_key"))
     if kb == "real":
         from knowledge.repo import KnowledgeRepo
-        from retrieval.pipeline import Retriever
+        from rag.retrieval.pipeline import Retriever
         repo, retriever = KnowledgeRepo(), Retriever.from_runtime()
         index_id = load_runtime().get("index_id")
     else:

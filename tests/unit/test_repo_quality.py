@@ -12,7 +12,7 @@ from knowledge.xbrl import XBRL_DIR
 
 pytestmark = pytest.mark.skipif(
     not (PARSED / "manifest.json").exists() or not (XBRL_DIR / "manifest.json").exists(),
-    reason="no parsed corpus or XBRL cache (set ASESORIA_CORPUS_DIR, or run ingestion.parse and knowledge.xbrl)")
+    reason="no parsed corpus or XBRL cache (set ASESORIA_CORPUS_DIR, or run rag.ingestion.parse and knowledge.xbrl)")
 
 
 @pytest.fixture(scope="module")

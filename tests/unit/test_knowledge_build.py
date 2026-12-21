@@ -9,10 +9,10 @@ import pytest
 import yaml
 
 from common.paths import CONFIG
-from ingestion.sections import RISK_MIN_CHARS
 from knowledge import build as kb
 from knowledge.build import BuildError, build, normalise_title
 from knowledge.xbrl import download
+from rag.ingestion.sections import RISK_MIN_CHARS
 
 BODY = "x" * (RISK_MIN_CHARS + 50)
 STOCK = {"asset_type": "stock", "asset_class": "renta_variable", "currency": "USD", "fiscal_year_end": "09-26",

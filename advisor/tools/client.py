@@ -19,8 +19,8 @@ from advisor.policy import PolicyRules, SuitabilityResult
 from advisor.tools.calculator import CalcError, Operation, calculate
 from advisor.tools.knowledge import Ticker, repo_error
 from advisor.tools.trend import TrendError, analyze
-from knowledge.ops import OpsStore
 from knowledge.repo import RepoError
+from ops.store import OpsStore
 
 MARKET_DOWN = "Datos de mercado no disponibles; las órdenes están deshabilitadas temporalmente."
 
@@ -43,45 +43,148 @@ def _suitability_view(r: SuitabilityResult, notes: list[str]) -> dict:
             "checks": checks, "notas": notes}
 
 
+async def _valued_positions(store: OpsStore, gateway: MarketGateway, cid: str) -> tuple[list[dict], float]:
+    """Positions at market price (or at cost when there is no price) -> (positions, their total value)."""
+    ctx = current()
+    positions, total = [], 0.0
+    for p in store.clients.positions(cid):
+        price, source, cite = p.avg_cost, "costo_promedio", None
+        try:
+            q = await gateway.quote(p.ticker)
+            price, source = q.price, q.source
+            cite = ctx.evidence.add("M", {"ticker": q.ticker, "price": q.price, "source": q.source, "as_of": q.as_of})
+        except (MarketUnavailable, MarketError):
+            ctx.degraded.add("market")
+        value = round(p.qty * price, 2)
+        total += value
+        positions.append({"ticker": p.ticker, "cantidad": p.qty, "precio": price, "fuente_precio": source,
+                          "valor_usd": value, "costo_promedio": p.avg_cost, "cita": cite})
+    return positions, total
+
+
+async def _profile(store: OpsStore, gateway: MarketGateway) -> dict:
+    cid = current().client_id
+    client, profile = store.clients.get(cid), store.clients.profile(cid)
+    positions, total = await _valued_positions(store, gateway, cid)
+    cash = store.clients.cash(cid)
+    total += cash
+    for pos in positions:
+        pos["pct_cartera"] = round(pos["valor_usd"] / total * 100, 2) if total else None
+    pending = [{"ticker": t.ticker, "cantidad": t.qty, "estado": t.status, "monto_estimado_usd": t.est_amount}
+               for t in store.orders.committed(cid)]
+    return {
+        "cliente": {"alias": client.alias, "edad": client.age, "experiencia": client.experience,
+                    "fuente_ingresos": client.income_source, "fondo_emergencia": client.emergency_fund,
+                    "horizonte_anios": client.horizon_years},
+        "perfil": None if profile is None else {"perfil": profile.profile, "puntaje": profile.score,
+                                                "fecha_cuestionario": profile.questionnaire_date,
+                                                "version": profile.version},
+        "cartera": positions, "efectivo_usd": cash, "valor_total_usd": round(total, 2),
+        "compras_en_curso": pending,
+        "nota": "La vigencia del perfil y la idoneidad las decide evaluar_idoneidad, no esta herramienta.",
+    }
+
+
+async def _suitability(store: OpsStore, repo, gateway: MarketGateway, rules: PolicyRules, ticker: str,
+                       monto_usd: float | None) -> dict:
+    ctx = current()
+    try:
+        pc = await build_input(store, repo, gateway, ctx.client_id, ticker.upper(), None, "analysis")
+        qty = None
+        if monto_usd and pc.input.price_usd:
+            qty = max(1, math.floor(monto_usd / pc.input.price_usd))
+            pc.input = pc.input.model_copy(update={"qty": qty})
+        r = evaluate_traced(pc.input, rules)
+    except RepoError as e:
+        return repo_error(e)
+    if pc.notes:
+        ctx.degraded.add("market")
+    view = _suitability_view(r, pc.notes)
+    if qty:
+        view["cantidad_evaluada"] = qty
+    return view
+
+
+def _order_arguments_error(tipo: str, precio_limite: float | None) -> dict | None:
+    if tipo == "limit" and precio_limite is None:
+        return tool_error("invalid_argument", "una orden limit necesita precio_limite")
+    if tipo == "market" and precio_limite is not None:
+        return tool_error("invalid_argument", "una orden a mercado no lleva precio_limite")
+    return None
+
+
+async def _prepare(store: OpsStore, repo, gateway: MarketGateway, rules: PolicyRules, ticker: str, cantidad: int,
+                   tipo: str, precio_limite: float | None) -> dict:
+    ctx = current()
+    if not gateway.available:
+        ctx.degraded.add("market")
+        return tool_error("market_unavailable", MARKET_DOWN)
+    bad = _order_arguments_error(tipo, precio_limite)
+    if bad:
+        return bad
+    try:
+        pc = await build_input(store, repo, gateway, ctx.client_id, ticker.upper(), cantidad, "order", precio_limite)
+        r = evaluate_traced(pc.input, rules)
+    except RepoError as e:
+        return repo_error(e)
+    if pc.notes:
+        ctx.degraded.add("market")
+    view = _suitability_view(r, pc.notes)
+    if r.verdict != "suitable":
+        return {"status": "sin_ticket", "mensaje": "No se creó ninguna orden: la compra no cumple las reglas "
+                "(o no se pudo evaluar). Explica las reglas fallidas y, si aplica, ofrece una alternativa "
+                "idónea o la cantidad máxima.", **view}
+    return _ticket(store, pc, r, view, ticker.upper(), cantidad, tipo, precio_limite)
+
+
+def _ticket(store: OpsStore, pc, r: SuitabilityResult, view: dict, ticker: str, cantidad: int, tipo: str,
+            precio_limite: float | None) -> dict:
+    """Create the 5-minute ticket of a suitable order and hand the model the exact place_stock_order arguments."""
+    ctx = current()
+    price = pc.input.price_usd
+    ticket = store.orders.create_ticket(ctx.session_id, ctx.client_id, ticker, cantidad, "buy", tipo,
+                                        est_price=price, est_amount=round(price * cantidad, 2),
+                                        checks=r.model_dump(mode="json"))
+    q = pc.quote
+    cite = ctx.evidence.add("M", {"ticker": q.ticker, "price": q.price, "source": q.source,
+                                  "as_of": q.as_of}) if q else None
+    args = {"symbol": ticket.ticker, "side": "buy", "qty": f"{cantidad:d}", "type": tipo,
+            "time_in_force": "day", "client_order_id": ticket.ticket_id}
+    if tipo == "limit":
+        args["limit_price"] = f"{precio_limite}"
+    return {"status": "ticket_creado", "ticket_id": ticket.ticket_id, "vence": ticket.expires_at,
+            "precio_estimado": price, "fuente_precio": q.source if q else "limite",
+            "fecha_precio": q.as_of if q else None, "cita_precio": cite,
+            "monto_estimado_usd": ticket.est_amount, **view,
+            "siguiente_paso": {"tool": "place_stock_order", "argumentos": args,
+                               "nota": "Llama place_stock_order con estos argumentos exactos. El usuario "
+                                       "confirmará en la interfaz; tú no puedes confirmar por él."}}
+
+
+async def _trend(repo, gateway: MarketGateway, ticker: str) -> dict:
+    try:
+        asset = repo.company(ticker.upper())
+        bars = await gateway.bars(asset.ticker)
+        bench = await gateway.bars(BENCHMARK) if asset.ticker != BENCHMARK else None
+    except RepoError as e:
+        return repo_error(e)
+    except (MarketUnavailable, MarketError) as e:
+        return _market_down(e)
+    try:
+        out = analyze(asset.ticker, bars, bench, BENCHMARK)
+    except TrendError as e:
+        return tool_error("no_data", str(e))
+    out["cita"] = current().evidence.add("M", {"ticker": asset.ticker, "tool": "get_stock_bars",
+                                               "from": out["desde"], "to": out["hasta"]})
+    return out
+
+
 def make_client_tools(store: OpsStore, repo, gateway: MarketGateway, rules: PolicyRules) -> list[FunctionTool]:
     @tool(name="obtener_perfil_cliente")
     async def obtener_perfil_cliente() -> dict:
         """Perfil de riesgo vigente del cliente de esta sesión, su situación declarada, su cartera valorada a precio
         de mercado (o a costo si no hay precio), efectivo y compras en curso. No recibe argumentos."""
-        ctx = current()
-        cid = ctx.client_id
-        client, profile = store.clients.get(cid), store.clients.profile(cid)
-        ev = ctx.evidence
-        positions, total = [], 0.0
-        for p in store.clients.positions(cid):
-            price, source, cite = p.avg_cost, "costo_promedio", None
-            try:
-                q = await gateway.quote(p.ticker)
-                price, source = q.price, q.source
-                cite = ev.add("M", {"ticker": q.ticker, "price": q.price, "source": q.source, "as_of": q.as_of})
-            except (MarketUnavailable, MarketError):
-                ctx.degraded.add("market")
-            value = round(p.qty * price, 2)
-            total += value
-            positions.append({"ticker": p.ticker, "cantidad": p.qty, "precio": price, "fuente_precio": source,
-                              "valor_usd": value, "costo_promedio": p.avg_cost, "cita": cite})
-        cash = store.clients.cash(cid)
-        total += cash
-        for pos in positions:
-            pos["pct_cartera"] = round(pos["valor_usd"] / total * 100, 2) if total else None
-        pending = [{"ticker": t.ticker, "cantidad": t.qty, "estado": t.status, "monto_estimado_usd": t.est_amount}
-                   for t in store.orders.committed(cid)]
-        return {
-            "cliente": {"alias": client.alias, "edad": client.age, "experiencia": client.experience,
-                        "fuente_ingresos": client.income_source, "fondo_emergencia": client.emergency_fund,
-                        "horizonte_anios": client.horizon_years},
-            "perfil": None if profile is None else {"perfil": profile.profile, "puntaje": profile.score,
-                                                    "fecha_cuestionario": profile.questionnaire_date,
-                                                    "version": profile.version},
-            "cartera": positions, "efectivo_usd": cash, "valor_total_usd": round(total, 2),
-            "compras_en_curso": pending,
-            "nota": "La vigencia del perfil y la idoneidad las decide evaluar_idoneidad, no esta herramienta.",
-        }
+        return await _profile(store, gateway)
 
     @tool(name="evaluar_idoneidad")
     async def evaluar_idoneidad(
@@ -91,22 +194,7 @@ def make_client_tools(store: OpsStore, repo, gateway: MarketGateway, rules: Poli
         """Evalúa con las reglas de las políticas si un activo es idóneo para el cliente de esta sesión y hasta qué
         monto. Devuelve el veredicto del motor de idoneidad, cada regla con su estado y cita [P#], y el máximo
         comprable. El veredicto es del motor: explícalo, no lo cambies."""
-        ctx = current()
-        try:
-            pc = await build_input(store, repo, gateway, ctx.client_id, ticker.upper(), None, "analysis")
-            qty = None
-            if monto_usd and pc.input.price_usd:
-                qty = max(1, math.floor(monto_usd / pc.input.price_usd))
-                pc.input = pc.input.model_copy(update={"qty": qty})
-            r = evaluate_traced(pc.input, rules)
-        except RepoError as e:
-            return repo_error(e)
-        if pc.notes:
-            ctx.degraded.add("market")
-        view = _suitability_view(r, pc.notes)
-        if qty:
-            view["cantidad_evaluada"] = qty
-        return view
+        return await _suitability(store, repo, gateway, rules, ticker, monto_usd)
 
     @tool(name="preparar_orden")
     async def preparar_orden(
@@ -118,65 +206,13 @@ def make_client_tools(store: OpsStore, repo, gateway: MarketGateway, rules: Poli
         """Prepara una orden de COMPRA para el cliente de esta sesión: consulta precio y cuenta, aplica todas las
         reglas de idoneidad y, solo si es idónea, crea un ticket que vence en 5 minutos. Devuelve los argumentos
         exactos para place_stock_order. Si no es idónea, no hay ticket: explica las reglas fallidas."""
-        ctx = current()
-        if not gateway.available:
-            ctx.degraded.add("market")
-            return tool_error("market_unavailable", MARKET_DOWN)
-        if tipo == "limit" and precio_limite is None:
-            return tool_error("invalid_argument", "una orden limit necesita precio_limite")
-        if tipo == "market" and precio_limite is not None:
-            return tool_error("invalid_argument", "una orden a mercado no lleva precio_limite")
-        try:
-            pc = await build_input(store, repo, gateway, ctx.client_id, ticker.upper(), cantidad, "order",
-                                   precio_limite)
-            r = evaluate_traced(pc.input, rules)
-        except RepoError as e:
-            return repo_error(e)
-        if pc.notes:
-            ctx.degraded.add("market")
-        view = _suitability_view(r, pc.notes)
-        if r.verdict != "suitable":
-            return {"status": "sin_ticket", "mensaje": "No se creó ninguna orden: la compra no cumple las reglas "
-                    "(o no se pudo evaluar). Explica las reglas fallidas y, si aplica, ofrece una alternativa "
-                    "idónea o la cantidad máxima.", **view}
-        price = pc.input.price_usd
-        ticket = store.orders.create_ticket(ctx.session_id, ctx.client_id, ticker.upper(), cantidad, "buy", tipo,
-                                            est_price=price, est_amount=round(price * cantidad, 2),
-                                            checks=r.model_dump(mode="json"))
-        q = pc.quote
-        cite = ctx.evidence.add("M", {"ticker": q.ticker, "price": q.price, "source": q.source,
-                                      "as_of": q.as_of}) if q else None
-        args = {"symbol": ticket.ticker, "side": "buy", "qty": f"{cantidad:d}", "type": tipo,
-                "time_in_force": "day", "client_order_id": ticket.ticket_id}
-        if tipo == "limit":
-            args["limit_price"] = f"{precio_limite}"
-        return {"status": "ticket_creado", "ticket_id": ticket.ticket_id, "vence": ticket.expires_at,
-                "precio_estimado": price, "fuente_precio": q.source if q else "limite",
-                "fecha_precio": q.as_of if q else None, "cita_precio": cite,
-                "monto_estimado_usd": ticket.est_amount, **view,
-                "siguiente_paso": {"tool": "place_stock_order", "argumentos": args,
-                                   "nota": "Llama place_stock_order con estos argumentos exactos. El usuario "
-                                           "confirmará en la interfaz; tú no puedes confirmar por él."}}
+        return await _prepare(store, repo, gateway, rules, ticker, cantidad, tipo, precio_limite)
 
     @tool(name="analizar_tendencia")
     async def analizar_tendencia(ticker: Ticker) -> dict:
         """Tendencia de precio de un activo con barras diarias de Alpaca: retornos a 1, 3 y 6 meses, SMA50, SMA200,
         volatilidad anual y beta contra IVV, con fechas y cita [M#]. Es historia, no predicción."""
-        try:
-            asset = repo.company(ticker.upper())
-            bars = await gateway.bars(asset.ticker)
-            bench = await gateway.bars(BENCHMARK) if asset.ticker != BENCHMARK else None
-        except RepoError as e:
-            return repo_error(e)
-        except (MarketUnavailable, MarketError) as e:
-            return _market_down(e)
-        try:
-            out = analyze(asset.ticker, bars, bench, BENCHMARK)
-        except TrendError as e:
-            return tool_error("no_data", str(e))
-        out["cita"] = current().evidence.add("M", {"ticker": asset.ticker, "tool": "get_stock_bars",
-                                                   "from": out["desde"], "to": out["hasta"]})
-        return out
+        return await _trend(repo, gateway, ticker)
 
     @tool(name="calculadora_financiera")
     def calculadora_financiera(

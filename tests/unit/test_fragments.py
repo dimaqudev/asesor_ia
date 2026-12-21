@@ -1,9 +1,9 @@
 """to_fragments (RT-1): S1..Sn in rank order, every field a citation needs."""
 from __future__ import annotations
 
-from retrieval.fragments import to_fragments
-from retrieval.index import IndexedChunk
-from retrieval.pipeline import Hit, RetrievalResult
+from rag.retrieval.fragments import to_fragments
+from rag.retrieval.index import IndexedChunk
+from rag.retrieval.pipeline import Hit, RetrievalResult
 
 
 def _hit(rank: int, doc_id: str, meta: dict, path: list[str], page: int | None = None) -> Hit:

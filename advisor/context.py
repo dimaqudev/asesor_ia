@@ -73,7 +73,7 @@ class TurnContext:
     client_id: str
     turn: int
     evidence: Evidence
-    max_calls: int = 12
+    max_calls: int = 16
     budget_s: float = 90.0
     started: float = field(default_factory=time.monotonic)
     calls: int = 0

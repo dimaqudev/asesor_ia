@@ -153,10 +153,13 @@ class FakeAlpaca:
     # ------------------------------------------------------------------ what the LLM sees
     def tools(self) -> list[FunctionTool]:
         """The allowlisted Alpaca tools as FunctionTools, so a test agent sees what the real one sees."""
-        def out(name: str, args: dict) -> Any:
-            async def run() -> str:
-                return json.dumps(await self.call(name, {k: v for k, v in args.items() if v is not None}))
-            return run()
+        return [*self._account_tools(), *self._market_tools(), *self._order_tools()]
+
+    async def _out(self, name: str, args: dict) -> str:
+        return json.dumps(await self.call(name, {k: v for k, v in args.items() if v is not None}))
+
+    def _account_tools(self) -> list[FunctionTool]:
+        out = self._out
 
         @tool(name="get_account_info", description="Retrieves the current account information.")
         async def get_account_info() -> str:
@@ -165,6 +168,11 @@ class FakeAlpaca:
         @tool(name="get_all_positions", description="Retrieves all current positions in the portfolio as JSON.")
         async def get_all_positions() -> str:
             return await out("get_all_positions", {})
+
+        return [get_account_info, get_all_positions]
+
+    def _market_tools(self) -> list[FunctionTool]:
+        out = self._out
 
         @tool(name="get_stock_latest_quote", description="Retrieves the latest quote for one or more stocks.")
         async def get_stock_latest_quote(symbols: str, feed: str | None = None) -> str:
@@ -188,6 +196,11 @@ class FakeAlpaca:
         async def get_clock() -> str:
             return await out("get_clock", {})
 
+        return [get_stock_latest_quote, get_stock_bars, get_news, get_asset, get_clock]
+
+    def _order_tools(self) -> list[FunctionTool]:
+        out = self._out
+
         @tool(name="place_stock_order", description="Place a stock or ETF order.", approval_mode="always_require")
         async def place_stock_order(symbol: str, side: str, qty: str | None = None, type: str = "market",
                                     time_in_force: str = "day", limit_price: str | None = None,
@@ -201,5 +214,4 @@ class FakeAlpaca:
         async def get_order_by_id(order_id: str) -> str:
             return await out("get_order_by_id", {"order_id": order_id})
 
-        return [get_account_info, get_all_positions, get_stock_latest_quote, get_stock_bars, get_news, get_asset,
-                get_clock, place_stock_order, get_order_by_id]
+        return [place_stock_order, get_order_by_id]

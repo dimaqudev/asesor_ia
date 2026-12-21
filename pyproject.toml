@@ -28,10 +28,13 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "basedpyright>=1.40.2",
+    "import-linter>=2.15",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "respx>=0.23.1",
     "ruff>=0.17.8",
+    "xenon>=0.9.3",
 ]
 
 [tool.pytest.ini_options]
@@ -47,4 +50,53 @@ target-version = "py312"
 extend-exclude = [".venv", "artifacts", "data", ".claude"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+select = ["E", "F", "W", "I", "B", "UP", "C90", "PLR0912", "PLR0915"]
+
+# Complexity limits per function, the same as in the rag project. A function over them is split, never exempted.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 12
+max-statements = 50
+
+# Layers, top to bottom: each layer imports only from the layers below it. `a | b` are independent siblings.
+# Checked by `lint-imports` (Claude Code's Stop hook runs it). Do not add exceptions without agreeing on them.
+[tool.importlinter]
+root_packages = ["advisor", "api", "common", "evaluator", "knowledge", "ops", "rag", "scripts"]
+
+[[tool.importlinter.contracts]]
+name = "Project layers"
+type = "layers"
+layers = [
+    "scripts",               # manual entry points
+    "api | evaluator",       # HTTP and web page | the evaluator agent, which reaches the advisor only over HTTP
+    "advisor",               # the advisor agent: tools, policy engine, order flow, market gateway
+    "knowledge | ops",       # company database (knowledge.db) | operational state (ops.db)
+    "rag",                   # document search: ingestion, retrieval and their evaluation
+    "common",                # settings, paths, hashing, embeddings, tracing, redaction
+]
+
+[[tool.importlinter.contracts]]
+name = "The evaluator treats the advisor as a black box"
+type = "forbidden"
+source_modules = ["evaluator"]
+forbidden_modules = ["advisor", "api", "ops"]
+
+[[tool.importlinter.contracts]]
+name = "Inside rag: ingestion and retrieval meet only in its evaluation"
+type = "layers"
+layers = [
+    "rag.evaluation",
+    "rag.ingestion | rag.retrieval",
+]
+
+# Types: Claude Code's Stop hook runs `basedpyright`. Errors that already existed are in .basedpyright/baseline.json
+# and only new ones fail; fixing one shrinks the baseline by itself. Never regenerate it to hide a new error.
+[tool.basedpyright]
+include = ["advisor", "api", "common", "evaluator", "knowledge", "ops", "rag", "scripts"]
+typeCheckingMode = "standard"
+pythonVersion = "3.12"
+pythonPlatform = "Linux"     # the same on Windows and in any CI, so the baseline matches
+venvPath = "."
+venv = ".venv"

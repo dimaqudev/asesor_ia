@@ -1,0 +1,14 @@
+{
+  "id": "477bdcf3-93aa-4ccd-a5b8-7159bc9e03e1",
+  "client_order_id": "ac1c47a2a7dd4fdc95a3914213e7564f",
+  "symbol": "MSFT",
+  "side": "buy",
+  "qty": "5",
+  "type": "market",
+  "time_in_force": "day",
+  "status": "accepted",
+  "submitted_at": "2026-12-21T06:28:24.304683758Z",
+  "filled_at": null,
+  "filled_qty": "0",
+  "filled_avg_price": null
+}

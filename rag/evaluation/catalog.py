@@ -23,34 +23,48 @@ FACTSHEET_FIELDS = re.compile(r"(expense ratio|number of holdings|benchmark|fund
                               r"distribution yield|effective duration|30 day sec yield|weighted avg|ytm)", re.I)
 
 
-def build_catalog() -> list[dict]:
-    items = []
-    docs = load_all_parsed()
+def _latest_filings(docs) -> dict[tuple[str, str], object]:
+    """(ticker, form) -> its most recent filing."""
     latest = {}
     for d in docs:
         if d.meta.get("doc_type") in SEC_FORMS:
             key = (d.meta["ticker"], d.meta["doc_type"])
             if key not in latest or d.meta["period_end"] > latest[key].meta["period_end"]:
                 latest[key] = d
+    return latest
+
+
+def _risk_items(d) -> list[dict]:
+    return [{"doc_id": d.doc_id, "kind": "risk_factor", "section_id": s.section_id, "section": s.title,
+             "chars": s.end - s.start} for s in classify(d) if s.kind == "risk_factor"]
+
+
+def _section_items(d) -> list[dict]:
+    return [{"doc_id": d.doc_id, "kind": "section", "section_id": s.section_id, "section": s.title,
+             "chars": s.end - s.start, "preview": d.text[s.start:s.end][len(s.title):len(s.title) + 160].strip()}
+            for s in classify(d)]
+
+
+def _factsheet_items(d) -> list[dict]:
+    lines = (d.text[ln.start:ln.end] for ln in d.lines)
+    return [{"doc_id": d.doc_id, "kind": "field", "quote": t} for t in lines
+            if FACTSHEET_FIELDS.search(t) and len(t) < 160]
+
+
+def build_catalog() -> list[dict]:
+    """Risk factors of the latest filing of each form, sections of policies and guides, fact sheet field lines."""
+    items = []
+    docs = load_all_parsed()
+    latest = _latest_filings(docs)
     for d in docs:
         dt = d.meta.get("doc_type")
         if dt in SEC_FORMS:
-            if latest[(d.meta["ticker"], dt)] is not d:
-                continue
-            for s in classify(d):
-                if s.kind == "risk_factor":
-                    items.append({"doc_id": d.doc_id, "kind": "risk_factor", "section_id": s.section_id,
-                                  "section": s.title, "chars": s.end - s.start})
+            if latest[(d.meta["ticker"], dt)] is d:
+                items += _risk_items(d)
         elif dt in ("internal_policy", "investor_education"):
-            for s in classify(d):
-                items.append({"doc_id": d.doc_id, "kind": "section", "section_id": s.section_id,
-                              "section": s.title, "chars": s.end - s.start,
-                              "preview": d.text[s.start:s.end][len(s.title):len(s.title) + 160].strip()})
+            items += _section_items(d)
         elif dt == "etf_factsheet":
-            for ln in d.lines:
-                t = d.text[ln.start:ln.end]
-                if FACTSHEET_FIELDS.search(t) and len(t) < 160:
-                    items.append({"doc_id": d.doc_id, "kind": "field", "quote": t})
+            items += _factsheet_items(d)
     return items
 
 

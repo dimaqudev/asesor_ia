@@ -91,30 +91,42 @@ class Resolver:
         for doc_id in doc_ids:
             if doc_id not in self.docs:
                 raise ValueError(f"unknown doc {doc_id}")
-            doc = self.docs[doc_id]
             if "section_id" in item:
-                for s in classify(doc):
-                    if s.section_id == item["section_id"] and _title(s.title).startswith(_title(item["section"])):
-                        spans.append((doc_id, s.start, s.end))
+                spans += self._catalog_section(doc_id, item)
             elif "section" in item:
-                want = _title(item["section"])
-                for s in doc.sections:
-                    if _title(s.title).startswith(want):
-                        spans.append((doc_id, s.start, s.end))
-                        break
+                spans += self._section(doc_id, item["section"])
             else:
-                norm, idx = self._norm_doc(doc_id)
-                for quote in quotes:
-                    found = [(doc_id, idx[m.start()], idx[m.end() - 1] + 1)
-                             for m in re.finditer(re.escape(_title(quote)), norm)]
-                    matched |= {quote} if found else set()
-                    spans += found
+                spans += self._quotes(doc_id, quotes, matched)
         if missing := [q for q in quotes if q not in matched]:
             raise ValueError(f"evidence not found: {missing}")
         label = item.get("section") or quotes[0]
         if not spans:
             raise ValueError(f"evidence not found: {item}")
         return Evidence(spans, label[:80])
+
+    def _catalog_section(self, doc_id: str, item: dict) -> list[tuple[str, int, int]]:
+        """Every classified section with that catalog id whose title matches."""
+        return [(doc_id, s.start, s.end) for s in classify(self.docs[doc_id])
+                if s.section_id == item["section_id"] and _title(s.title).startswith(_title(item["section"]))]
+
+    def _section(self, doc_id: str, section: str) -> list[tuple[str, int, int]]:
+        """The first parsed section whose title starts with `section`."""
+        want = _title(section)
+        for s in self.docs[doc_id].sections:
+            if _title(s.title).startswith(want):
+                return [(doc_id, s.start, s.end)]
+        return []
+
+    def _quotes(self, doc_id: str, quotes: list[str], matched: set[str]) -> list[tuple[str, int, int]]:
+        """Every occurrence of every quote (normalised); the quotes found are added to `matched`."""
+        norm, idx = self._norm_doc(doc_id)
+        spans = []
+        for quote in quotes:
+            found = [(doc_id, idx[m.start()], idx[m.end() - 1] + 1)
+                     for m in re.finditer(re.escape(_title(quote)), norm)]
+            matched |= {quote} if found else set()
+            spans += found
+        return spans
 
 
 def load_golden(path: str, split: str | None = None) -> list[Case]:

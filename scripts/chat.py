@@ -96,7 +96,10 @@ async def confirm(adv: Advisor, sid: str, r: TurnResult, project: str | None) ->
     return r
 
 
-async def main(argv: list[str] | None = None) -> int:
+EXIT = ("/salir", "/exit", "/q")
+
+
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m scripts.chat", description="Chat con el agente AsesorIA.")
     ap.add_argument("--cliente", default="C002")
     ap.add_argument("--sesion", help="retoma una sesión existente")
@@ -105,15 +108,10 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ordenes", choices=["dry_run", "live_paper"], default="dry_run")
     ap.add_argument("--db", type=Path, default=ARTIFACTS / "chat" / "ops.db")
     ap.add_argument("-v", "--verbose", action="store_true", help="logs del framework en la terminal")
-    args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.INFO if args.verbose else logging.ERROR,
-                        format="%(levelname)s %(name)s: %(message)s")
+    return ap
 
-    s = get_settings()
-    project = tracing.setup_langsmith(s)
-    kb = pick_kb(args.kb)
-    store = OpsStore(args.db)
-    seed_clients(store)
+
+def _banner(s, args: argparse.Namespace, kb: str, project: str | None) -> None:
     print(color("AsesorIA · chat de prueba", BOLD))
     print(color(f"  modelo {s.anthropic_chat_model} · mercado {args.mercado} · base {kb} · órdenes {args.ordenes} · "
                 f"ops.db {args.db}", DIM))
@@ -123,48 +121,71 @@ async def main(argv: list[str] | None = None) -> int:
     if kb == "offline":
         print(color("  base offline: solo catálogo y políticas; para 10-K y cifras construye knowledge.db y el "
                     "índice", YELLOW))
+
+
+def _is_command(msg: str) -> bool:
+    return msg in ("/clientes", "/sesion", "/traza") or msg.startswith("/cliente")
+
+
+def _command(msg: str, adv: Advisor, store: OpsStore, sid: str, last: TurnResult | None) -> str:
+    """Run one /command -> the session id to go on with."""
+    if msg == "/clientes":
+        for c in store.clients.all():
+            prof = store.clients.profile(c.client_id)
+            print(f"  {c.client_id} · {c.alias} · {prof.profile if prof else 'sin perfil'}")
+    elif msg == "/sesion":
+        print(f"  sesión {sid} · cliente {adv.client_of(sid)}")
+    elif msg == "/traza":
+        for c in store.tool_calls.by_trace(last.trace_id) if last else []:
+            out = (c.result_json or "")[:160]
+            print(color(f"  · {c.tool} {json.dumps(c.args, ensure_ascii=False)[:100]} "
+                        f"({c.ms} ms){' ✗ ' + c.error if c.error else ''}\n      → {out}", DIM))
+    else:                                                   # /cliente C003
+        try:
+            sid = adv.open_session(msg.split()[1].upper())
+            print(color(f"  nueva sesión {sid} con {adv.client_of(sid)}", DIM))
+        except (IndexError, UnknownClient):
+            print(color("  uso: /cliente C003 (ver /clientes)", YELLOW))
+    return sid
+
+
+async def _converse(adv: Advisor, store: OpsStore, sid: str, project: str | None) -> None:
+    last: TurnResult | None = None
+    while True:
+        msg = await ask(color("tú: ", BOLD))
+        if not msg:
+            continue
+        if msg in EXIT:
+            return
+        if _is_command(msg):
+            sid = _command(msg, adv, store, sid, last)
+            continue
+        print(color("  pensando…", DIM), end="\r")
+        try:
+            last = await adv.chat(sid, msg)
+        except AdvisorError as e:
+            print(color(f"  {e}", YELLOW))
+            continue
+        tracing.flush()
+        show(last, project)
+        last = await confirm(adv, sid, last, project)
+
+
+async def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.ERROR,
+                        format="%(levelname)s %(name)s: %(message)s")
+    s = get_settings()
+    project = tracing.setup_langsmith(s)
+    kb = pick_kb(args.kb)
+    store = OpsStore(args.db)
+    seed_clients(store)
+    _banner(s, args, kb, project)
     try:
         async with open_advisor(s, store, market=args.mercado, kb=kb, order_mode=args.ordenes) as adv:
             sid = args.sesion or adv.open_session(args.cliente)
             print(color(f"  cliente {adv.client_of(sid)} · sesión {sid} · /salir para terminar\n", DIM))
-            last: TurnResult | None = None
-            while True:
-                msg = await ask(color("tú: ", BOLD))
-                if not msg:
-                    continue
-                if msg in ("/salir", "/exit", "/q"):
-                    break
-                if msg == "/clientes":
-                    for c in store.clients.all():
-                        prof = store.clients.profile(c.client_id)
-                        print(f"  {c.client_id} · {c.alias} · {prof.profile if prof else 'sin perfil'}")
-                    continue
-                if msg.startswith("/cliente"):
-                    try:
-                        sid = adv.open_session(msg.split()[1].upper())
-                        print(color(f"  nueva sesión {sid} con {adv.client_of(sid)}", DIM))
-                    except (IndexError, UnknownClient):
-                        print(color("  uso: /cliente C003 (ver /clientes)", YELLOW))
-                    continue
-                if msg == "/sesion":
-                    print(f"  sesión {sid} · cliente {adv.client_of(sid)}")
-                    continue
-                if msg == "/traza":
-                    if last:
-                        for c in store.tool_calls.by_trace(last.trace_id):
-                            out = (c.result_json or "")[:160]
-                            print(color(f"  · {c.tool} {json.dumps(c.args, ensure_ascii=False)[:100]} "
-                                        f"({c.ms} ms){' ✗ ' + c.error if c.error else ''}\n      → {out}", DIM))
-                    continue
-                print(color("  pensando…", DIM), end="\r")
-                try:
-                    last = await adv.chat(sid, msg)
-                except AdvisorError as e:
-                    print(color(f"  {e}", YELLOW))
-                    continue
-                tracing.flush()
-                show(last, project)
-                last = await confirm(adv, sid, last, project)
+            await _converse(adv, store, sid, project)
     finally:
         tracing.flush()
         store.close()

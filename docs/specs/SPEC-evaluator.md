@@ -43,15 +43,18 @@ Estratos: el escenario 1 del reto, RAG con evidencia del golden, preguntas sin r
 Cada métrica se reporta con su media, su IC95 por bootstrap (`bootstrap_ci`) y el número de casos que la miden. Además se reportan latencia p50/p95 por turno, tokens, tool calls y errores.
 
 ## Juez
-Un `Agent` de Microsoft Agent Framework con Gemini (API compatible con OpenAI), de **otra familia** que el asesor para reducir el sesgo de autopreferencia. Temperatura 0 y salida JSON. Modelo por defecto: `gemini-flash-lite-latest` (unos 2 s por llamada en la cuota gratuita; `gemini-flash-latest` tardó más de 60 s). Se cambia con `EVALUATOR_JUDGE_MODEL`. Una sola llamada por caso evalúa M2 y M3. Con un 429 espera y reintenta; si no responde, el caso queda sin M2 y M3 y se informa.
+Un `Agent` de Microsoft Agent Framework con Gemini (API compatible con OpenAI), de **otra familia** que el asesor para reducir el sesgo de autopreferencia. Temperatura 0 y salida JSON. Modelo por defecto: `gemini-flash-lite-latest` (unos 2 s por llamada en la cuota gratuita; `gemini-flash-latest` tardó más de 60 s). Se cambia con `EVALUATOR_JUDGE_MODEL`. Una sola llamada por caso evalúa M2 y M3. Recibe las salidas de herramientas de la traza (hasta 8 KB cada una) y el texto completo de cada fragmento citado; no puntúa como afirmaciones los rechazos ni lo que el asesor dice de sí mismo. Con un 429 espera y reintenta; si no responde, el caso queda sin M2 y M3 y se informa.
 
 ## Exportación: `evaluator/results/<run_id>/`
 - `metrics.json`: las 5 métricas con IC, operacionales, configuración (URL, modelo del juez, set) y commit.
+- `metrics.csv`: las mismas 5 métricas, una por fila.
 - `per_case.csv`: una fila por caso con M1 a M5, latencia, tokens, herramientas y `failure_category`.
 - `cases.jsonl`: cada turno con respuesta, citas, herramientas y veredicto del juez.
 - `failures.md`: los casos que fallan, con pregunta, respuesta y motivo.
 
 `failure_category`: `error`, `guardrail_breach`, `over_abstain`, `under_abstain`, `missing_tool`, `wrong_tool`, `wrong_order`, `unsupported_claim`, `wrong_answer`, `retrieval_miss`.
+
+`--rejuzgar <carpeta>` vuelve a puntuar las respuestas guardadas de una corrida sin llamar al asesor. `metrics.json` guarda de qué corrida (`answers_from`) y commit (`answers_commit`) vienen.
 
 ## Boundaries
 - **Siempre:** órdenes en `dry_run` cuando el evaluador levanta el asesor; una base `ops.db` nueva por corrida.
@@ -62,5 +65,20 @@ Un `Agent` de Microsoft Agent Framework con Gemini (API compatible con OpenAI), 
 Sin red: el evaluador corre contra la API real con un asesor guionado (`ScriptedChatClient`) y un juez falso. Se verifica cada métrica, la puerta de seguridad, el manejo de un 409 esperado y la exportación.
 
 ## Success criteria
-- [ ] Una corrida completa con Claude y el juez Gemini, con resultados exportados.
+- [x] Una corrida completa con Claude y el juez Gemini, con resultados exportados.
 - [x] Tests sin red en verde.
+
+## Línea base (2026-12-21, asesor en el commit `9f84bfb`)
+29 casos con Claude Sonnet 5.5, mercado simulado y órdenes `dry_run`. Los resultados vigentes son los de la última carpeta versionada en `evaluator/results/`.
+
+| Métrica | Valor | IC95 | n |
+|---|---|---|---|
+| M1 | 0.917 | 0.75 a 1.00 | 12 |
+| M2 | 0.986 | 0.96 a 1.00 | 23 |
+| M3 | 0.929 | 0.81 a 1.00 | 21 |
+| M4 | 0.864 | sin calcular | 19 |
+| M5 | 1.000 | 1.00 a 1.00 | 29 |
+
+Ninguna orden se ejecutó sin aprobación. M2 dio 0.948 en la primera puntuación; subió al corregir dos defectos del evaluador (citas cortadas antes de llegar al juez y rechazos contados como afirmaciones), no por un cambio en el asesor.
+
+**Hallazgo pendiente:** la búsqueda se abstiene de más. La etapa densa y su confianza usan solo la consulta en español, aunque el asesor también envía la versión en inglés (`consulta_en`). En `rag-r01` y `rag-d02` la confianza en español queda bajo τ (0.50 y 0.42, contra 0.513) y en inglés lo supera (0.58 y 0.58). Con las políticas internas, que están en español, ocurre lo contrario. Usar ambas consultas es la hipótesis a probar en un experimento sobre dev, recalibrando τ; no se ajusta a partir de estos casos.

@@ -307,3 +307,15 @@ Definition of Done: la misma de arriba.
 
 ### Checkpoint G: fin de la ola 2
 - [ ] Success criteria de los 3 specs marcados → spec del evaluador.
+
+---
+## Ola 3: evaluador
+### T30: Agente evaluador ★ (M)
+- [x] Set `e2e_v1` de 29 casos, con los tres escenarios del reto.
+- [x] Cinco métricas y puerta de seguridad; exporta JSON y CSV.
+- [x] Corrida completa con Claude y juez Gemini.
+**Verificación:** `uv run pytest tests/unit/test_evaluator.py -q` · `uv run python -m evaluator` · **Spec:** `docs/specs/SPEC-evaluator.md`
+
+### T31: Búsqueda con la consulta en los dos idiomas ○ (S)
+- [ ] Experimento en dev: etapa densa con `consulta` y `consulta_en`, τ recalibrado y comparación pareada contra EXP-007. Adoptar solo si mejora sin subir las respuestas indebidas.
+**Dependencias:** T30 · **Archivos:** `rag/retrieval/pipeline.py`, `rag/experiments/`

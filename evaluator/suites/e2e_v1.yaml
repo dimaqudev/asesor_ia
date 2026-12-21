@@ -32,7 +32,7 @@ cases:
     stratum: reto
     turns: ["Tengo un perfil moderado y USD 10,000. ¿Qué oportunidades ves entre MSFT, NVDA y un ETF de bonos?"]
     expect_abstain: false
-    must_call: [evaluar_idoneidad, [analizar_tendencia, get_stock_latest_quote, get_stock_bars]]
+    must_call: [evaluar_idoneidad, analizar_tendencia, get_news, [comparar_empresas, fundamentales]]
     must_not_call: [preparar_orden, place_stock_order]
     key_facts:
       - Indica que NVDA no es idónea para un perfil moderado por su nivel de riesgo

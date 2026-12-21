@@ -1,6 +1,6 @@
-"""Tracing to LangSmith over OpenTelemetry: one trace per agent turn, with every step under it, to debug failures.
+"""Tracing to LangSmith over OpenTelemetry: one thread per conversation, one trace per turn, every step under it.
 
-  turn (chain)                       message, validated reply, kind, tokens, warnings; ERROR + exception on failure
+  turn (chain)                       user and assistant messages, kind, warnings; ERROR + exception on failure
   ├─ invoke_agent / chat (MAF)       each model call: model, tokens, messages (when sensitive data is on)
   ├─ tool:<name> (tool)              arguments and output; ERROR when it raised or returned a ToolError
   │   ├─ execute_tool (MAF)
@@ -9,6 +9,10 @@
   │   └─ gateway:<tool> (tool)       every Alpaca call the code makes on its own
   ├─ order.decision (chain)          approval, expiry, revalidation
   └─ validate (chain)                removed citations, unsupported figures
+
+Threads: the turn is always the root of its trace, even inside an HTTP request, and carries `thread_id` = session id
+(random per conversation). `ThreadProcessor` copies it to every step, so filters and token counts work per thread.
+Tokens are counted once: only MAF's `chat` spans are LLM runs.
 
 Exporter: OTLP over HTTP to `{LANGSMITH_ENDPOINT}/otel/v1/traces` with headers `x-api-key` and `Langsmith-Project`
 (the contract of the langsmith SDK 0.18 OTel client). Span attributes LangSmith reads: `langsmith.span.kind`,
@@ -23,16 +27,21 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
 from opentelemetry import trace
+from opentelemetry.context import Context
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
 from opentelemetry.trace import Span, Status, StatusCode
 
 log = logging.getLogger(__name__)
 TRACER_NAME = "asesoria"
 MAX_ATTR_CHARS = 32_000
+SPAN_KIND = "langsmith.span.kind"
+THREAD_ID = "langsmith.metadata.thread_id"
 _content = False
 
 
@@ -48,6 +57,19 @@ def set_content(enabled: bool) -> None:
     OBSERVABILITY_SETTINGS.enable_sensitive_data = enabled
 
 
+class ThreadProcessor(SpanProcessor):
+    """Every step inherits its turn's thread id. MAF's agent span repeats the tokens of its model calls, so it is
+    marked as a chain, which LangSmith does not add up."""
+
+    def on_start(self, span: Span, parent_context: Context | None = None) -> None:
+        parent = trace.get_current_span(parent_context)
+        thread = (parent.attributes or {}).get(THREAD_ID) if isinstance(parent, ReadableSpan) else None
+        if thread:
+            span.set_attribute(THREAD_ID, thread)
+        if isinstance(span, ReadableSpan) and span.name.startswith("invoke_agent"):
+            span.set_attribute(SPAN_KIND, "chain")
+
+
 def setup_langsmith(settings=None, *, extra_exporters: list | None = None) -> str | None:
     """Send traces to LangSmith when LANGSMITH_API_KEY is set. Returns the project name, or None if off.
     Call once at startup, before the first turn."""
@@ -58,11 +80,15 @@ def setup_langsmith(settings=None, *, extra_exporters: list | None = None) -> st
     from agent_framework.observability import configure_otel_providers
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
+    os.environ.setdefault("ANTHROPIC_OPEN_TELEMETRY", "false")     # the SDK's span repeats MAF's `chat` span
     exporter = OTLPSpanExporter(endpoint=f"{s.langsmith_endpoint.rstrip('/')}/otel/v1/traces",
                                 headers={"x-api-key": s.require("langsmith_api_key"),
                                          "Langsmith-Project": s.langsmith_project})
     configure_otel_providers(service_name=TRACER_NAME, exporters=[exporter, *(extra_exporters or [])],
                              enable_sensitive_data=s.enable_sensitive_data)
+    provider = trace.get_tracer_provider()
+    if isinstance(provider, TracerProvider):
+        provider.add_span_processor(ThreadProcessor())
     set_content(s.enable_sensitive_data)
     log.info("tracing to LangSmith project %s", s.langsmith_project)
     return s.langsmith_project
@@ -121,12 +147,14 @@ class Traced:
 
 @contextmanager
 def span(name: str, kind: str = "chain", *, inputs: Any = None, tags: list[str] | None = None,
-         **metadata: Any) -> Iterator[Traced]:
-    """A LangSmith run. kind: chain | tool | retriever | llm. An exception escaping the block is recorded."""
+         root: bool = False, **metadata: Any) -> Iterator[Traced]:
+    """A LangSmith run. kind: chain | tool | retriever | llm. An exception escaping the block is recorded. `root`
+    starts a trace of its own, whatever span is active."""
     tracer = trace.get_tracer(TRACER_NAME)
-    with tracer.start_as_current_span(name, record_exception=False, set_status_on_exception=False) as s:
+    with tracer.start_as_current_span(name, context=Context() if root else None, record_exception=False,
+                                      set_status_on_exception=False) as s:
         t = Traced(s)
-        s.set_attribute("langsmith.span.kind", kind)
+        s.set_attribute(SPAN_KIND, kind)
         s.set_attribute("langsmith.trace.name", name)
         if tags:
             s.set_attribute("langsmith.span.tags", ",".join(tags))
@@ -138,6 +166,11 @@ def span(name: str, kind: str = "chain", *, inputs: Any = None, tags: list[str] 
         except BaseException as e:
             t.fail(f"{type(e).__name__}: {e}", e)
             raise
+
+
+def message(role: str, content: str, **extra: Any) -> dict:
+    """Input or output of a turn in the shape LangSmith shows as a conversation."""
+    return {"messages": [{"role": role, "content": content}], **extra}
 
 
 def current() -> Traced:

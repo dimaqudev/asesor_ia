@@ -313,7 +313,9 @@ def create_app(*, api_key: str | None = None, market: str = "alpaca", order_mode
             app.state.advisor = advisor
             yield
 
+    # No HTTP spans: they would sit above the turn and hide its conversation in LangSmith (common/tracing.py).
     app = FastAPI(title="AsesorIA", version="1.0.0", lifespan=lifespan,
+                  telemetry={"tracing": False, "operation_spans": False},
                   description="Asesor de inversiones con citas, reglas de idoneidad y confirmación humana.")
     errors.install(app)
     app.include_router(v1)

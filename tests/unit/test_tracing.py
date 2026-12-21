@@ -25,6 +25,7 @@ def provider():
         p = TracerProvider()
         trace.set_tracer_provider(p)
         current = trace.get_tracer_provider()
+    current.add_span_processor(tracing.ThreadProcessor())
     current.add_span_processor(SimpleSpanProcessor(EXPORTER))
     yield
 
@@ -64,7 +65,9 @@ async def test_a_turn_is_one_trace_with_tools_policy_gateway_and_validation(stor
     assert attr(turn, "langsmith.metadata.thread_id") == sid
     assert attr(turn, "langsmith.metadata.ops_trace_id") == r.trace_id
     assert attr(turn, "langsmith.metadata.kind") == "pending_approval"
-    assert json.loads(attr(turn, "gen_ai.prompt")) == {"message": "Compra 5 MSFT"}
+    assert turn.parent is None and {attr(s, "langsmith.metadata.thread_id") for s in got} == {sid}
+    assert json.loads(attr(turn, "gen_ai.prompt")) == {"messages": [{"role": "user", "content": "Compra 5 MSFT"}]}
+    assert json.loads(attr(turn, "gen_ai.completion"))["messages"] == [{"role": "assistant", "content": r.reply}]
     assert json.loads(attr(turn, "gen_ai.completion"))["pending"]["symbol"] == "MSFT"
     assert attr(turn, "gen_ai.usage.input_tokens") == 200
     tool = by_name(got, "tool:preparar_orden")[0]
@@ -77,6 +80,19 @@ async def test_a_turn_is_one_trace_with_tools_policy_gateway_and_validation(stor
     parent = {s.name: names.get(s.parent.span_id) if s.parent else None for s in got}
     assert parent["tool:preparar_orden"] == "invoke_agent asesoria" and parent["invoke_agent asesoria"] == "turno"
     assert parent["policy.evaluate"] == "execute_tool preparar_orden" and parent["validate"] == "turno"
+
+
+async def test_each_conversation_is_a_thread_even_inside_another_span(store, spans):
+    adv, llm, _ = make_advisor(store, ["Uno.", "Dos.", "Tres."])
+    first, second = adv.open_session("C002"), adv.open_session("C002")
+    with trace.get_tracer("servidor").start_as_current_span("POST /v1/chat"):
+        for sid, text in ((first, "a"), (first, "b"), (second, "c")):
+            await adv.chat(sid, text)
+    turns = by_name(spans(), "turno")
+    assert all(t.parent is None for t in turns) and len({t.context.trace_id for t in turns}) == 3
+    assert [attr(t, "langsmith.metadata.thread_id") for t in turns] == [first, first, second] and first != second
+    agent = by_name(spans(), "invoke_agent asesoria")[0]
+    assert attr(agent, "langsmith.span.kind") == "chain"                          # its tokens are not added twice
 
 
 async def test_tool_errors_and_failed_steps_are_marked(store, spans):

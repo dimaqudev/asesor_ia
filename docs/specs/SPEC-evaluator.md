@@ -69,7 +69,7 @@ Sin red: el evaluador corre contra la API real con un asesor guionado (`Scripted
 - [x] Tests sin red en verde.
 
 ## Línea base (2026-12-21, asesor en el commit `9f84bfb`)
-29 casos con Claude Sonnet 5.5, mercado simulado y órdenes `dry_run`. Los resultados vigentes son los de la última carpeta versionada en `evaluator/results/`.
+29 casos con Claude Sonnet 5.5, mercado simulado y órdenes `dry_run`. Es la corrida completa vigente: `evaluator/results/20261221T062241Z/`. La siguiente, `20261221T062424Z`, quedó incompleta (4 casos sin saldo en la API de Anthropic); ver [Resultados](../../README.md#resultados).
 
 | Métrica | Valor | IC95 | n |
 |---|---|---|---|

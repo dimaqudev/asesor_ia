@@ -40,7 +40,7 @@ from advisor.validator import DISCLAIMER, validate
 from common import tracing
 from common.hashing import stable_hash
 from common.paths import CONFIG, DATA, INDEXES
-from knowledge.ops import OpsStore, from_iso
+from ops.store import OpsStore, from_iso
 
 log = logging.getLogger(__name__)
 
@@ -528,7 +528,7 @@ def pick_kb(choice: str) -> str:
     if choice != "auto":
         return choice
     try:
-        from retrieval.pipeline import load_runtime
+        from rag.retrieval.pipeline import load_runtime
         built = (DATA / "knowledge.db").exists() and (INDEXES / str(load_runtime().get("index_id"))).exists()
     except Exception:  # noqa: BLE001
         built = False
@@ -547,13 +547,13 @@ async def open_advisor(settings=None, store: OpsStore | None = None, *, market: 
     from agent_framework_anthropic import AnthropicClient
 
     from common.settings import get_settings
-    from retrieval.pipeline import load_runtime
+    from rag.retrieval.pipeline import load_runtime
 
     s = settings or get_settings()
     client = chat_client or AnthropicClient(model=s.anthropic_chat_model, api_key=s.require("anthropic_api_key"))
     if kb == "real":
         from knowledge.repo import KnowledgeRepo
-        from retrieval.pipeline import Retriever
+        from rag.retrieval.pipeline import Retriever
         repo, retriever = KnowledgeRepo(), Retriever.from_runtime()
         index_id = load_runtime().get("index_id")
     else:

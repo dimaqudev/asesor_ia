@@ -18,7 +18,7 @@ Construir `data/knowledge.db`, un **mapa estructurado por ticker** (AAPL, MSFT, 
 | Tabla | Fuente | Notas |
 |---|---|---|
 | `companies` | `config/corpus.yaml` + **`config/assets.yaml`** (curado: sector, `asset_type`, `risk_level` 1–5 con `risk_basis` que cita Perfiles §5, `currency`, `fiscal_year_end`, flags de ETF) | BAP: financiero/banca Perú, nivel 4, `currency: PEN` en fundamentales, cotiza en NYSE en USD |
-| `documents`, `sections` | `data/parsed/*.json` + `ingestion.sections.classify()` | una sola definición de `section_kind` |
+| `documents`, `sections` | `data/parsed/*.json` + `rag.ingestion.sections.classify()` | una sola definición de `section_kind` |
 | `financial_facts` | SEC `companyfacts` (`https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`), guardado en `data/raw/xbrl/` con sha256 | AAPL, MSFT y NVDA: `us-gaap`, USD. **BAP: `ifrs-full`, PEN, hasta FY2024** (verificado: el 20-F FY2025 no aporta hechos financieros a `companyfacts`) |
 | BAP FY2025 | **No se cura a mano por ahora** (decisión del 2026-12-18). La BD tiene BAP hasta FY2024. `ficha` y `fundamentales` devuelven `stale: true` con la nota "cifras FY2025 no disponibles en la base estructurada; ver el 20-F FY2025", y el agente busca esas cifras con `buscar_conocimiento(ticker="BAP")` | se reconsidera si el evaluador muestra fallos en preguntas FY2025 de BAP |
 | `risk_factors` | `sections` con `kind=risk_factor`, en todos los 10-K, 10-Q y el 20-F. Diff entre 10-K consecutivos por título normalizado (similitud ≥ 0.9) → `new / kept / removed` | BAP tiene un solo 20-F → `status = n/a` |

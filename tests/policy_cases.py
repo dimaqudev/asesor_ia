@@ -7,8 +7,8 @@ import yaml
 
 from advisor.policy import Commitment, Holding, PolicyInput, SuitabilityResult, evaluate, load_rules
 from common.paths import DATA, ROOT
-from knowledge.ops import Client, Profile
 from knowledge.repo import Company
+from ops.store import Client, Profile
 
 TODAY = date(2026, 12, 18)
 PRICES = {"AAPL": 230.0, "MSFT": 500.0, "NVDA": 180.0, "BAP": 280.0, "AGG": 100.0, "IEF": 95.25, "TLT": 88.0,

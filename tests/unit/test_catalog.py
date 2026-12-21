@@ -7,7 +7,7 @@ import yaml
 
 from common.paths import CONFIG
 from knowledge.catalog import CatalogError, edit_asset
-from knowledge.ops import PROFILE_BANDS, InvalidClientData, profile_for
+from ops.store import PROFILE_BANDS, InvalidClientData, profile_for
 
 BUILT = SimpleNamespace(build_hash="h")
 

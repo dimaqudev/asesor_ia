@@ -128,11 +128,11 @@ Los reportes y el índice de búsqueda no están en git. Para construirlos neces
 2. Ejecuta los pasos en orden:
 
    ```
-   uv run python -m ingestion.download       # reportes, fichas de ETF y guías
+   uv run python -m rag.ingestion.download   # reportes, fichas de ETF y guías
    uv run python -m knowledge.xbrl download  # cifras oficiales de la SEC
-   uv run python -m ingestion.parse          # extrae el texto
+   uv run python -m rag.ingestion.parse      # extrae el texto
    uv run python -m knowledge.build          # crea data/knowledge.db
-   uv run python -m ingestion.pipeline experiments/EXP-007_corpus-v2/config.yaml
+   uv run python -m rag.ingestion.pipeline rag/experiments/EXP-007_corpus-v2/config.yaml
    ```
 
    El último paso crea el índice de búsqueda y es el más lento: entre 10 y 15 minutos en una laptop, sin GPU.
@@ -161,14 +161,15 @@ uv run pytest -m "not online" -q
 Los tests no usan red ni claves. Algunos se omiten si no construiste la base de conocimiento. Si cambias la API, actualiza su contrato con `uv run python -m scripts.export_openapi`.
 
 ```
-advisor/      agente, herramientas, motor de reglas y flujo de órdenes
+advisor/      agente asesor: herramientas, motor de reglas y flujo de órdenes
+evaluator/    agente evaluador: casos, juez y métricas
 api/          API HTTP y página web
-knowledge/    base de empresas, y clientes y órdenes
-ingestion/    descarga, extracción e indexación de documentos
-retrieval/    búsqueda en los documentos
-evaluation/   medición de la búsqueda (resultados en experiments/)
+rag/          búsqueda en los documentos: ingesta, índice, su evaluación y experimentos
+knowledge/    base de empresas (knowledge.db)
+ops/          clientes, carteras, órdenes y conversaciones (ops.db)
 config/       catálogo, reglas y parámetros
 data/         políticas internas y clientes simulados
+scripts/      chat de terminal y simulación
 docs/specs/   especificación de cada módulo
 ```
 

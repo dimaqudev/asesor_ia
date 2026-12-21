@@ -16,7 +16,7 @@ from knowledge.build import _number_in, build, load_parsed
 from knowledge.xbrl import XBRL_DIR, load_metrics
 
 pytestmark = pytest.mark.skipif(not (PARSED / "manifest.json").exists(),
-                                reason="no parsed corpus (set ASESORIA_CORPUS_DIR or run ingestion.parse)")
+                                reason="no parsed corpus (set ASESORIA_CORPUS_DIR or run rag.ingestion.parse)")
 
 
 @pytest.fixture(scope="module")

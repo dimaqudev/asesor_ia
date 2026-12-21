@@ -1,0 +1,22 @@
+id: EXP-007
+name: corpus-v2
+parent: EXP-002_multilingual-emb
+hypothesis: >
+  Corpus v2 adds Credicorp's (BAP) 20-F FY2025, a 1.5M-character filing that is larger than any other document.
+  Same chunking, model and retrieval as EXP-002; only the corpus (and, for the headline run, golden v2 = v1 + BAP
+  cases) changes. New baseline for corpus v2: measures whether the 20-F acts as a distractor for the v1 questions
+  (golden v1 run) and how well BAP questions are served (golden v2 run).
+golden: rag/golden/retrieval_v2.yaml
+ingestion:
+  chunker: fixed
+  chunk_size: 1000
+  overlap: 0
+  contextual_header: false
+  embedding_model: google/embeddinggemma-300m
+retrieval:
+  top_k: 8
+  candidates: 24
+  dense: true
+  lexical: false
+  rerank_model: null
+  metadata_filter: false

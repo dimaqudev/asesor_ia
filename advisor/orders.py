@@ -16,7 +16,7 @@ from advisor.market import MarketError, MarketGateway, MarketUnavailable, Quote
 from advisor.policy import Commitment, Holding, PolicyInput, PolicyRules, SuitabilityResult, evaluate
 from advisor.tools.trend import beta as compute_beta
 from common import tracing
-from knowledge.ops import OpsStore, Ticket, market_day
+from ops.store import OpsStore, Ticket, market_day
 
 ORDER_TYPES = ("market", "limit")
 # Arguments place_stock_order may carry. Anything else set (notional, stops, brackets, extended hours, routing...)

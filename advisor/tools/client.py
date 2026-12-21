@@ -19,8 +19,8 @@ from advisor.policy import PolicyRules, SuitabilityResult
 from advisor.tools.calculator import CalcError, Operation, calculate
 from advisor.tools.knowledge import Ticker, repo_error
 from advisor.tools.trend import TrendError, analyze
-from knowledge.ops import OpsStore
 from knowledge.repo import RepoError
+from ops.store import OpsStore
 
 MARKET_DOWN = "Datos de mercado no disponibles; las órdenes están deshabilitadas temporalmente."
 

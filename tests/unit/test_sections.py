@@ -1,4 +1,4 @@
-"""Section classification (ingestion/sections.py): one synthetic case per rule, plus counts on the real corpus.
+"""Section classification (rag/ingestion/sections.py): one synthetic case per rule, plus counts on the real corpus.
 
 The corpus tests pin the risk-factor counts the golden-set catalog produced before `classify` existed, so moving
 the catalog onto `classify` (T10) cannot silently change the eval targets. They skip when no parsed corpus is
@@ -10,9 +10,9 @@ import collections
 
 import pytest
 
-from ingestion import parse
-from ingestion.parse import Line, ParsedDoc, Section
-from ingestion.sections import RISK_MIN_CHARS, SECTION_KINDS, classify
+from rag.ingestion import parse
+from rag.ingestion.parse import Line, ParsedDoc, Section
+from rag.ingestion.sections import RISK_MIN_CHARS, SECTION_KINDS, classify
 
 LONG = "x" * (RISK_MIN_CHARS + 50)   # body long enough to be a risk factor
 SHORT = "y" * 20                      # category heading: almost empty
@@ -153,7 +153,7 @@ def test_no_sections():
 # ------------------------------------------------------------------ real corpus
 def _corpus() -> list[ParsedDoc]:
     if not (parse.PARSED / "manifest.json").exists():
-        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run ingestion.parse)")
+        pytest.skip("no parsed corpus (set ASESORIA_CORPUS_DIR or run rag.ingestion.parse)")
     return parse.load_all_parsed()
 
 
@@ -172,7 +172,7 @@ def _latest(docs: list[ParsedDoc]) -> dict[tuple[str, str], ParsedDoc]:
     return latest
 
 
-# Counts of the golden-set catalog (evaluation/catalog.py) before classify; BAP reviewed by hand (26 titles).
+# Counts of the golden-set catalog (rag/evaluation/catalog.py) before classify; BAP reviewed by hand (26 titles).
 EXPECTED_RISK_FACTORS = {
     "AAPL_10-K_2026-09-26": 28, "NVDA_10-K_2026-01-25": 27, "MSFT_10-K_2026-06-30": 8,
     "AAPL_10-Q_2026-06-27": 4, "MSFT_10-Q_2026-09-30": 8, "NVDA_10-Q_2026-10-25": 12,

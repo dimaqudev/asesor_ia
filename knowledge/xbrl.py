@@ -54,9 +54,9 @@ SPLIT_RATIO = 1.3                      # share counts further apart than this ar
 
 # ------------------------------------------------------------------------------------------- download (network)
 def user_agent() -> str:
-    """SEC_USER_AGENT from settings, else the same generic default ingestion.download uses."""
+    """SEC_USER_AGENT from settings, else the same generic default rag.ingestion.download uses."""
     from common.settings import get_settings
-    from ingestion.download import DEFAULT_UA
+    from rag.ingestion.download import DEFAULT_UA
 
     return get_settings().sec_user_agent or DEFAULT_UA
 

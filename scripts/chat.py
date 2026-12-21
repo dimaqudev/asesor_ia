@@ -24,7 +24,7 @@ from advisor.agent import Advisor, AdvisorError, TurnResult, open_advisor, pick_
 from common import tracing
 from common.paths import ARTIFACTS
 from common.settings import get_settings
-from knowledge.ops import OpsStore, UnknownClient, from_iso, seed_clients
+from ops.store import OpsStore, UnknownClient, from_iso, seed_clients
 
 DIM, BOLD, RED, GREEN, YELLOW, CYAN, RESET = "\033[2m", "\033[1m", "\033[31m", "\033[32m", "\033[33m", "\033[36m", \
     "\033[0m"

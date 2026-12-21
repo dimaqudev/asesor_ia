@@ -28,7 +28,7 @@ from advisor.market import MarketError, parse_order, payload
 from advisor.mcp_alpaca import ALPACA_ALLOWLIST
 from advisor.orders import DEAD, WORKING, OrderBlocked, guard
 from common import tracing
-from knowledge.ops import OpsStore
+from ops.store import OpsStore
 
 UNTRUSTED_TOOLS = frozenset({*ALPACA_ALLOWLIST, "buscar_conocimiento", "riesgos_empresa"})
 _TAG = re.compile(r"<\s*(/?)\s*datos_externos", re.IGNORECASE)

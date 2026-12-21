@@ -29,7 +29,7 @@ def test_overrides_move_corpus_and_artifacts_but_not_versioned_inputs(monkeypatc
     assert p.PARSED == tmp_path / "corpus" / "parsed"
     assert p.INDEXES == tmp_path / "art" / "indexes"
     assert p.POLICIES == p.ROOT / "data" / "policies"      # versioned: always from the worktree
-    assert p.GOLDEN == p.ROOT / "eval" / "golden"
+    assert p.GOLDEN == p.ROOT / "rag" / "golden"
 
 
 def test_raw_file_resolves_by_content_hash_name(monkeypatch, tmp_path):
@@ -43,7 +43,7 @@ def teardown_module():
 
 def test_download_refuses_to_write_a_redirected_corpus(monkeypatch, tmp_path):
     _reload(monkeypatch, ASESORIA_CORPUS_DIR=str(tmp_path))
-    import ingestion.download as download
+    import rag.ingestion.download as download
     download = importlib.reload(download)
     try:
         download.main()

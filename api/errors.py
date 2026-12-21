@@ -12,8 +12,8 @@ from starlette.exceptions import HTTPException
 from advisor.agent import AlreadyDecided, ApprovalNotFound, ApprovalPending, SessionBusy, UnknownSession
 from knowledge.build import BuildError
 from knowledge.catalog import CatalogError
-from knowledge.ops import InvalidClientData, PortfolioChanged, UnknownClient, UnknownTicket
 from knowledge.repo import NoData, UnknownTicker
+from ops.store import InvalidClientData, PortfolioChanged, UnknownClient, UnknownTicket
 
 log = logging.getLogger(__name__)
 

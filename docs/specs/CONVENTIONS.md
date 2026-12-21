@@ -36,13 +36,13 @@ uv sync                                               # instala (incluye el grup
 uv run ruff check . && uv run ruff format --check .   # lint
 uv run pytest -m "not online" -q                      # tests sin red (antes de cada commit)
 uv run pytest -m online -q                            # tests con red: OpenAI, SEC, Alpaca (manual)
-uv run python -m ingestion.download                   # corpus → data/raw (+ manifest)
-uv run python -m ingestion.parse                      # → data/parsed
-uv run python -m ingestion.pipeline <exp>/config.yaml # → índice versionado
-uv run python -m ingestion.verify <index_id>          # integridad + autobúsqueda
-uv run python -m evaluation.retrieval.run <exp_dir> --split dev
+uv run python -m rag.ingestion.download                   # corpus → data/raw (+ manifest)
+uv run python -m rag.ingestion.parse                      # → data/parsed
+uv run python -m rag.ingestion.pipeline <exp>/config.yaml # → índice versionado
+uv run python -m rag.ingestion.verify <index_id>          # integridad + autobúsqueda
+uv run python -m rag.evaluation.run <exp_dir> --split dev
 uv run python -m knowledge.build                      # → data/knowledge.db
-uv run python -m knowledge.ops init --seed            # → data/ops.db (no borra nada sin --reset)
+uv run python -m ops.store init --seed            # → data/ops.db (no borra nada sin --reset)
 uv run python scripts/spike_alpaca.py                 # spike de MCP (manual)
 uv run python -m scripts.chat                         # chat de terminal (Alpaca falso + dry_run por defecto)
 uv run python -m scripts.simulate_advisor             # escenarios E1–E3, G1–G10
@@ -53,19 +53,22 @@ uv run python -m scripts.export_openapi               # docs/openapi.json, al ca
 
 ## Project structure
 ```
-common/            settings, paths, hashing, embeddings (local | openai)
-ingestion/         download, parse, sections (clasificación), chunking, pipeline, verify
-retrieval/         index, stages, query_filters, pipeline, fragments
-knowledge/         build, xbrl, repo (knowledge.db) · ops (ops.db) · schema_*.sql
-advisor/           (ola 2) agent, prompts/, tools/, policy/, mcp_alpaca.py, middleware.py
-api/               (ola 2) main, schemas, errors · static/ (página web)
-evaluation/        retrieval/ (lo actual, movido) · agent/ (ola 3)
+common/            settings, paths, hashing, embeddings (local | openai), tracing
+rag/               búsqueda documental, todo lo que construye y mide el índice
+  ingestion/       download, parse, sections (clasificación), chunking, pipeline, verify
+  retrieval/       index, stages, query_filters, pipeline, fragments
+  evaluation/      golden, metrics, run, catalog (evaluación de la búsqueda)
+  golden/          retrieval_v1.yaml · retrieval_v2.yaml · catalog.jsonl
+  experiments/     EXP-*/config.yaml + results/ · LEADERBOARD.md
+knowledge/         base de empresas: build, xbrl, repo, catalog · schema_knowledge.sql (knowledge.db)
+ops/               estado operativo: store (clientes, perfiles, carteras, órdenes, turnos) · schema.sql (ops.db)
+advisor/           agente asesor: agent, prompts/, tools/, policy/, orders, market, mcp_alpaca, middleware, sim/
+api/               main, schemas, errors · static/ (página web)
+evaluator/         agente evaluador: casos e2e, juez, 5 métricas y exportación (ola 3)
 config/            corpus.yaml · runtime.yaml · assets.yaml · xbrl_metrics.yaml · etf_facts.yaml · policy_rules.yaml
 data/              raw/ parsed/ policies/ clients/ · knowledge.db · ops.db (los .db, gitignored)
-eval/golden/       retrieval_v1.yaml · retrieval_v2.yaml · e2e_v1.yaml (ola 3)
-experiments/       EXP-*/config.yaml + results/ · LEADERBOARD.md
-scripts/           spikes y utilidades manuales
-tests/             unit/ · integration/ (marker online) · api/ · fixtures/
+scripts/           chat, simulación, exportar openapi, spikes
+tests/             unit/ · integration/ (marker online) · api/
 docs/specs/        este mapa, convenciones y SPEC-<module-id>.md
 ```
 
@@ -111,9 +114,9 @@ Reglas:
 | Calidad de datos | `tests/unit/test_*_quality.py` (sobre artefactos construidos) | no | después de construir |
 | Integración online | `tests/integration/`, `@pytest.mark.online` | sí | manual, antes de un hito |
 | API | `tests/api/` (TestClient + agente falso) | no | cada commit (ola 2) |
-| Evaluación | `evaluation/*` (golden sets) | sí | por experimento o hito |
+| Evaluación | `rag/evaluation/` (búsqueda) · `evaluator/` (agente) | sí | por experimento o hito |
 
-Cobertura: ≥ 90% de líneas en módulos deterministas (`knowledge`, `advisor/policy`, `advisor/tools/calculator.py`, `retrieval/fragments`). No se fija meta para adaptadores de red.
+Cobertura: ≥ 90% de líneas en módulos deterministas (`knowledge`, `advisor/policy`, `advisor/tools/calculator.py`, `rag/retrieval/fragments`). No se fija meta para adaptadores de red.
 
 ## Boundaries
 - **Siempre:**

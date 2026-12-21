@@ -9,7 +9,7 @@ from advisor.market import MarketGateway
 from advisor.sim.fake_alpaca import FakeAlpaca
 from advisor.sim.offline import OfflineRepo, OfflineRetriever
 from advisor.sim.scripted import ScriptedChatClient
-from knowledge.ops import OpsStore, seed_clients
+from ops.store import OpsStore, seed_clients
 
 T0 = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)     # a Friday, 10:00 in New York
 

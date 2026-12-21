@@ -5,7 +5,7 @@
 | Módulo | `knowledge-index` (sin dependencias) · ola 1 |
 | Convenciones | [CONVENTIONS.md](CONVENTIONS.md) |
 | Estado | Borrador, requiere aprobación |
-| Código existente | `ingestion/` (download, parse, chunking, pipeline), `common/` |
+| Código existente | `rag/ingestion/` (download, parse, chunking, pipeline), `common/` |
 
 ## Objective
 Producir el **índice semántico versionado** que consume `retrieval`, y el texto parseado con secciones clasificadas que consume `company-db`. Este spec cubre cinco cambios:
@@ -33,16 +33,16 @@ Producir el **índice semántico versionado** que consume `retrieval`, y el text
 - El manifest del índice agrega `embedding_provider`, `tokens`, `usd_estimate`, `cache_hits` y `api_calls`.
 - Las consultas se embeben con el mismo backend leído del manifest (ya ocurre hoy).
 
-### C3. Clasificación de secciones (`ingestion/sections.py`)
+### C3. Clasificación de secciones (`rag/ingestion/sections.py`)
 - `classify(doc) -> list[SectionInfo(section_id, kind, title, path, start, end)]`. Valores de `kind`: `risk_factor`, `mdna`, `financial_statements`, `business`, `item`, `policy`, `guide`, `factsheet`, `other`.
 - `section_id = f"{doc_id}#s{n:04d}"`, estable para un mismo `PARSE_VERSION`.
 - Reglas por tipo de documento: 10-K y 10-Q (Item 1A → `risk_factor` para los títulos de nivel 2 dentro), 20-F (títulos entre "D. Risk Factors" y el siguiente apartado con letra de Item 3), políticas y guías (sección → `policy`/`guide`) y fact sheets (`factsheet`).
-- `chunking` agrega `section_id` y `section_kind` a `Chunk.meta` (el chunk toma la sección de su inicio). `company-db` reutiliza `classify`, y `evaluation/catalog.py` también, en lugar de su regla propia.
+- `chunking` agrega `section_id` y `section_kind` a `Chunk.meta` (el chunk toma la sección de su inicio). `company-db` reutiliza `classify`, y `rag/evaluation/catalog.py` también, en lugar de su regla propia.
 
 ### C4. Arreglo de offsets
 `start` y `end` del chunk se ajustan al texto recortado. Así `parsed[start:end] == text`, exacto. Se agrega `chunk_version: 2` a las claves del hash del índice, para que los índices viejos no se confundan con los nuevos.
 
-### C5. Verificación (`ingestion/verify.py <index_id>`)
+### C5. Verificación (`rag/ingestion/verify.py <index_id>`)
 | Chequeo | Umbral |
 |---|---|
 | n chunks = n puntos en Qdrant = n filas de vectores | igualdad |
@@ -59,7 +59,7 @@ Salida: `artifacts/indexes/<id>/verify.json`. Código de salida ≠ 0 si un umbr
 | KI-1 | Construir con una config igual a una existente no llama a la API (100% de aciertos de caché) y devuelve el mismo `index_id` |
 | KI-2 | Si la API falla de forma definitiva durante la ingesta, el build aborta **sin** dejar un índice a medias (se escribe en un directorio temporal y se renombra al final) |
 | KI-3 | La clave solo se lee de `settings.openai_api_key` y nunca se escribe en manifest ni logs |
-| KI-4 | `section_kind` lo define solo `ingestion/sections.py` |
+| KI-4 | `section_kind` lo define solo `rag/ingestion/sections.py` |
 | KI-5 | El corpus v2 cambia el `index_id`. Los índices de corpus v1 siguen disponibles para comparar |
 
 ## Testing

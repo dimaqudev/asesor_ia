@@ -15,8 +15,8 @@ from advisor.context import current
 from advisor.errors import tool_error
 from common import tracing
 from knowledge.repo import DatabaseMissing, InvalidArgument, InvalidMetric, NoData, RepoError, UnknownTicker
-from retrieval.fragments import DEGRADED_NOTICE, to_fragments
-from retrieval.query_filters import Filters
+from rag.retrieval.fragments import DEGRADED_NOTICE, to_fragments
+from rag.retrieval.query_filters import Filters
 
 DocType = Literal["10-K", "10-Q", "20-F", "etf_factsheet", "investor_education", "internal_policy"]
 SectionKind = Literal["risk_factor", "mdna", "financial_statements", "business", "policy", "guide", "factsheet"]

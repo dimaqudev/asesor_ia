@@ -1,5 +1,5 @@
 """Request and response models of the API. Ranges here only keep nonsense out; business rules (which profile a score
-gives, whether a purchase is suitable) belong to knowledge.ops and advisor.policy."""
+gives, whether a purchase is suitable) belong to ops.store and advisor.policy."""
 from __future__ import annotations
 
 from datetime import date

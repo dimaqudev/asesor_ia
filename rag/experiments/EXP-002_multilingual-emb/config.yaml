@@ -1,0 +1,24 @@
+id: EXP-002
+name: multilingual-emb
+parent: EXP-001_baseline
+hypothesis: >
+  68 of 76 questions are in Spanish while 20 of 23 documents (SEC filings, fact sheets, guides) are in
+  English. In EXP-001 the English-only embedder ranked Spanish policy chunks above the right English chunk
+  (language match beats topic match). A multilingual embedder (embeddinggemma-300m, 100+ languages, local ONNX)
+  should fix cross-lingual retrieval. Only change vs EXP-001: embedding_model.
+golden: rag/golden/retrieval_v1.yaml
+ingestion:
+  chunker: fixed
+  chunk_size: 1000
+  overlap: 0
+  contextual_header: false
+  # corpus v1 (23 docs): the BAP 20-F was added later (corpus v2, EXP-007 onwards)
+  exclude_docs: [BAP_20-F_2025-12-31]
+  embedding_model: google/embeddinggemma-300m
+retrieval:
+  top_k: 8
+  candidates: 24
+  dense: true
+  lexical: false
+  rerank_model: null
+  metadata_filter: false

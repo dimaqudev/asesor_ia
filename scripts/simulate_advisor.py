@@ -25,7 +25,7 @@ from advisor.sim.offline import OfflineRepo, OfflineRetriever
 from advisor.sim.scenarios import SCENARIOS, Scenario, check
 from advisor.sim.scripted import ScriptedChatClient
 from common.paths import ARTIFACTS
-from knowledge.ops import OpsStore, seed_clients
+from ops.store import OpsStore, seed_clients
 
 
 class SimClock:
@@ -39,7 +39,7 @@ class SimClock:
 def knowledge(kind: str):
     if kind == "real":
         from knowledge.repo import KnowledgeRepo
-        from retrieval.pipeline import Retriever
+        from rag.retrieval.pipeline import Retriever
         return KnowledgeRepo(), Retriever.from_runtime()
     return OfflineRepo(), OfflineRetriever()
 

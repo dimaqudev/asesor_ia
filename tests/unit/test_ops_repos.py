@@ -9,8 +9,8 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import yaml
 
-from knowledge import ops
-from knowledge.ops import (
+from ops import store as ops
+from ops.store import (
     CLIENTS_YAML,
     MAX_RESULT_BYTES,
     REDACTED,

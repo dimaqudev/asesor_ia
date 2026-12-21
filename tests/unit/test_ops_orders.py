@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from knowledge.ops import (
+from ops.store import (
     STATUSES,
     TRANSITIONS,
     InvalidTransition,

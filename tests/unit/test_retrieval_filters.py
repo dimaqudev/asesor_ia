@@ -11,12 +11,12 @@ import zlib
 import numpy as np
 import pytest
 
-from ingestion import pipeline as ingestion_pipeline
-from ingestion.parse import Line, ParsedDoc, Section
-from retrieval import index as index_mod
-from retrieval import stages
-from retrieval.pipeline import Retriever
-from retrieval.query_filters import Filters, allowed_docs, apply_filters
+from rag.ingestion import pipeline as ingestion_pipeline
+from rag.ingestion.parse import Line, ParsedDoc, Section
+from rag.retrieval import index as index_mod
+from rag.retrieval import stages
+from rag.retrieval.pipeline import Retriever
+from rag.retrieval.query_filters import Filters, allowed_docs, apply_filters
 
 BODY = "Supply chain disruption and currency risk could reduce revenue and margins. " * 12
 CFG = {"chunker": "section", "chunk_size": 400, "overlap": 0, "min_section_chars": 30, "embedding_model": "toy"}

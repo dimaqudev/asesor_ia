@@ -1,5 +1,5 @@
 # Clientes simulados del piloto AsesorIA (SPEC-ops-store). Se cargan con:
-#   uv run python -m knowledge.ops init --seed
+#   uv run python -m ops.store init --seed
 # Un cliente que ya existe en ops.db no se toca (sus posiciones pueden haber cambiado por órdenes ejecutadas):
 # para recargar este archivo hay que usar --reset.
 #

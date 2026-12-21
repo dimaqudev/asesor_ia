@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from knowledge.ops import NotFilled, OpsStore, UnknownTicket, seed_clients
+from ops.store import NotFilled, OpsStore, UnknownTicket, seed_clients
 
 T0 = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)          # Friday, 10:00 in New York
 FRIDAY = date(2026, 12, 18)

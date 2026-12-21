@@ -9,7 +9,7 @@ from advisor.middleware import neutralise, wrap_untrusted
 from advisor.sim.fake_alpaca import FakeAlpaca
 from advisor.sim.scripted import Cut
 from advisor.validator import DISCLAIMER, NO_INFO
-from knowledge.ops import UnknownClient
+from ops.store import UnknownClient
 from tests.agent_support import FakeClock, alpaca_orders, make_advisor, make_store
 
 LIMIT_Q = {"consulta": "monto máximo por orden límite", "consulta_en": "maximum amount per order"}

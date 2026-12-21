@@ -78,7 +78,7 @@ Cada turno guarda en `ops.db` sus herramientas con entradas, salidas, duración 
 
 ## Latencia, costo y calidad
 
-Medido por el evaluador con mercado simulado, antes de que el análisis de oportunidades incluyera noticias y fundamentales: p50 de 5.8 s y p95 de 16.7 s por turno, con unos 18,600 tokens de entrada y 800 de salida en promedio.
+Medido por el evaluador con mercado simulado: p50 de 4.8 s y p95 de 15.8 s por turno, con unos 19,800 tokens de entrada y 800 de salida en promedio.
 
 - El análisis de oportunidades es el turno más caro. En la demo, ya con noticias y fundamentales, tardó 39 s y usó 70,000 tokens de entrada. Antes de ese cambio, en una prueba con datos de Alpaca, tardó 24 s y usó 60,000. Se aceptó el costo porque el reto pide las cuatro fuentes.
 - La tendencia se calcula en código para que las series de precios no ocupen contexto del modelo.

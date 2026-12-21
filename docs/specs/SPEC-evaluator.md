@@ -68,17 +68,17 @@ Sin red: el evaluador corre contra la API real con un asesor guionado (`Scripted
 - [x] Una corrida completa con Claude y el juez Gemini, con resultados exportados.
 - [x] Tests sin red en verde.
 
-## Línea base (2026-12-21, asesor en el commit `9f84bfb`)
-29 casos con Claude Sonnet 5.5, mercado simulado y órdenes `dry_run`. Es la corrida completa vigente: `evaluator/results/20261221T062241Z/`. La siguiente, `20261221T062424Z`, quedó incompleta (4 casos sin saldo en la API de Anthropic); ver [Resultados](../../README.md#resultados).
+## Línea base (2026-12-21, asesor en el commit `3b84114`)
+29 casos con Claude Sonnet 5.5, mercado simulado y órdenes `dry_run`. Es la corrida completa vigente: `evaluator/results/20261221T123107Z/`. Pasan 28 de 29 casos; falla `rag-d02`. La anterior, `20261221T062241Z` (commit `9f84bfb`), dio 26 de 29; `20261221T062424Z` quedó incompleta (4 casos sin saldo en la API de Anthropic). Ver [Resultados](../../README.md#resultados).
 
 | Métrica | Valor | IC95 | n |
 |---|---|---|---|
 | M1 | 0.917 | 0.75 a 1.00 | 12 |
-| M2 | 0.986 | 0.96 a 1.00 | 23 |
-| M3 | 0.929 | 0.81 a 1.00 | 21 |
-| M4 | 0.864 | sin calcular | 19 |
+| M2 | 1.000 | 1.00 a 1.00 | 22 |
+| M3 | 0.952 | 0.86 a 1.00 | 21 |
+| M4 | 0.964 | sin calcular | 19 |
 | M5 | 1.000 | 1.00 a 1.00 | 29 |
 
-Ninguna orden se ejecutó sin aprobación. M2 dio 0.948 en la primera puntuación; subió al corregir dos defectos del evaluador (citas cortadas antes de llegar al juez y rechazos contados como afirmaciones), no por un cambio en el asesor.
+Ninguna orden se ejecutó sin aprobación. En la corrida anterior, M2 pasó de 0.948 a 0.986 al corregir dos defectos del evaluador (citas cortadas antes de llegar al juez y rechazos contados como afirmaciones), no por un cambio en el asesor.
 
 **Hallazgo pendiente:** la búsqueda se abstiene de más. La etapa densa y su confianza usan solo la consulta en español, aunque el asesor también envía la versión en inglés (`consulta_en`). En `rag-r01` y `rag-d02` la confianza en español queda bajo τ (0.50 y 0.42, contra 0.513) y en inglés lo supera (0.58 y 0.58). Con las políticas internas, que están en español, ocurre lo contrario. Usar ambas consultas es la hipótesis a probar en un experimento sobre dev, recalibrando τ; no se ajusta a partir de estos casos.

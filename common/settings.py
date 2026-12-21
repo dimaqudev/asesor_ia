@@ -60,9 +60,11 @@ class Settings(BaseSettings):
     def require(self, field: str) -> str:
         """Return a configured value (secrets unwrapped) or raise a message that names the variable."""
         value = getattr(self, field)
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()      # unwrap first: SecretStr("") is not equal to ""
         if value is None or value == "":
             raise MissingSetting(f"{field.upper()} is not set; add it to .env (see README.md)")
-        return value.get_secret_value() if isinstance(value, SecretStr) else value
+        return value
 
 
 def env_file() -> Path:

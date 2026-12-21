@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 
 from common import settings as settings_mod
+from common.paths import ROOT
 from common.settings import MissingSetting, Settings
 
 
@@ -47,3 +48,14 @@ def test_invalid_order_mode_rejected(monkeypatch):
     monkeypatch.setenv("ORDER_MODE", "live")
     with pytest.raises(ValueError):
         Settings(_env_file=None)
+
+
+def test_env_example_loads_and_its_empty_keys_count_as_missing(monkeypatch):
+    keys = ("anthropic_api_key", "alpaca_api_key", "alpaca_secret_key", "gemini_api_key", "asesoria_api_key",
+            "langsmith_api_key")
+    for name in (*keys, "llm_gemini_api_key"):
+        monkeypatch.delenv(name.upper(), raising=False)
+    s = Settings(_env_file=ROOT / ".env.example")
+    for name in keys:
+        with pytest.raises(MissingSetting, match=name.upper()):
+            s.require(name)

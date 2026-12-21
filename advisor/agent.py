@@ -429,15 +429,18 @@ class Advisor:
                     decision_ticket: str | None = None) -> TurnResult:
         """One turn = one LangSmith trace, grouped by session (thread) and with the ops.db trace_id as metadata."""
         name = "confirmación" if decision_ticket else "turno"
-        with tracing.span(name, "chain", inputs={"message": log_message}, tags=[sess.client_id],
-                          session_id=sess.session_id, thread_id=sess.session_id, client_id=sess.client_id,
-                          turn=sess.turn + 1, model=self.model, prompt_hash=self.prompt_hash,
+        with tracing.span(name, "chain", inputs=tracing.message("user", log_message), root=True,
+                          tags=[sess.client_id], session_id=sess.session_id, thread_id=sess.session_id,
+                          client_id=sess.client_id, turn=sess.turn + 1, model=self.model,
+                          prompt_hash=self.prompt_hash,
                           order_mode=self.order_mode) as sp:
             result = await self._run_turn(sess, log_message, prepare, decision_ticket, sp)
             sp.set(ops_trace_id=result.trace_id, kind=result.kind, degraded=",".join(result.degraded) or None,
+                   citations=",".join(c.id for c in result.citations) or None,
                    warnings=result.warnings or None, ticket_id=result.pending.ticket_id if result.pending else None,
                    order_status=result.order.status if result.order else None)
-            sp.outputs(result.model_dump(mode="json", exclude={"otel_trace_id"}))
+            sp.outputs(tracing.message("assistant", result.reply, **result.model_dump(
+                mode="json", include={"pending", "order"}, exclude_none=True)))
             return result
 
     async def _run_turn(self, sess: _Session, log_message: str, prepare: Callable[[], Awaitable[Message]],

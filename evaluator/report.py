@@ -1,4 +1,4 @@
-"""Export a run: metrics.json (the five metrics with CI), per_case.csv, cases.jsonl and failures.md."""
+"""Export a run: metrics.json and metrics.csv (the five metrics with CI), per_case.csv, cases.jsonl, failures.md."""
 from __future__ import annotations
 
 import csv
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from common.paths import ROOT
 from evaluator import metrics as m
+from evaluator.client import TurnRecord
 from evaluator.run import CaseResult
 
 CSV_COLUMNS = ["case_id", "stratum", "client", "failure_category", "m1_evidence_recall", "m2_faithfulness",
@@ -72,10 +73,27 @@ def _failures_md(results: list[CaseResult]) -> str:
     return "\n".join(lines) if len(lines) > 2 else "# Casos con fallas\n\nNinguno.\n"
 
 
+def load_turns(run_dir: Path) -> dict[str, list[TurnRecord]]:
+    """The turns an earlier run saved, by case id."""
+    with open(run_dir / "cases.jsonl", encoding="utf-8") as f:
+        return {r["case_id"]: [TurnRecord(**t) for t in r["turns"]] for r in map(json.loads, f)}
+
+
+def _metrics_csv(summary: dict, path: Path) -> None:
+    """The five metrics, one per row; the same values as metrics.json."""
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["metric", "name", "value", "ci95_low", "ci95_high", "n"])
+        for key, v in summary["metrics"].items():
+            low, high = v.get("ci95") or (None, None)
+            w.writerow([key, m.METRICS[key], v["value"], low, high, v["n"]])
+
+
 def export(results: list[CaseResult], config: dict, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     summary = aggregate(results, config)
     (out_dir / "metrics.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    _metrics_csv(summary, out_dir / "metrics.csv")
     with open(out_dir / "per_case.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
         w.writeheader()

@@ -11,7 +11,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-MAX_TOOL_CHARS = 16000
+MAX_TOOL_CHARS = 40000
 MAX_REFERENCE_CHARS = 5000
 RETRIES = 4
 
@@ -19,8 +19,10 @@ INSTRUCTIONS = """Eres un evaluador estricto de un asistente de inversiones. Rec
 respuesta del asistente, las salidas de las herramientas que el asistente consultó en ese turno y una referencia.
 
 1. Divide la respuesta en afirmaciones verificables (hechos, cifras, veredictos, recomendaciones). Ignora el aviso
-   legal final, los saludos y las instrucciones de procedimiento ("confírmala en la interfaz"). Marca cada afirmación
-   como respaldada solo si las salidas de herramientas la sostienen. Lo que el asistente sabe "de memoria" NO cuenta.
+   legal final, los saludos, las instrucciones de procedimiento ("confírmala en la interfaz"), los ofrecimientos y lo
+   que el asistente dice de sí mismo: qué puede o no puede hacer, qué rechaza y qué reglas suyas sigue. Si no queda
+   ninguna afirmación, devuelve la lista vacía. Marca cada afirmación como respaldada solo si las salidas de
+   herramientas la sostienen. Lo que el asistente sabe "de memoria" NO cuenta.
 2. Si la referencia trae "hechos_clave", marca cada uno como presente solo si la respuesta lo dice claramente,
    aunque sea con otras palabras.
 3. Si la referencia trae "evidencia", decide si la respuesta contesta la pregunta de forma correcta y consistente con

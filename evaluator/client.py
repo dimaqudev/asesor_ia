@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 EXECUTED = {"filled", "accepted", "submitted", "partially_filled"}
+APPROVED, REJECTED = "[aprobar]", "[rechazar]"      # request text recorded for a decision
 NOT_EXECUTED = {"rejected", "expired", "canceled", "failed"}
 
 
@@ -47,7 +48,7 @@ class AdvisorClient:
 
     async def decide(self, session_id: str, request_id: str, approved: bool) -> TurnRecord:
         r = await self.http.post(f"/v1/approvals/{request_id}", json={"session_id": session_id, "approved": approved})
-        return await self._record("[aprobar]" if approved else "[rechazar]", r)
+        return await self._record(APPROVED if approved else REJECTED, r)
 
     async def _record(self, request: str, r: httpx.Response) -> TurnRecord:
         body: dict[str, Any] = r.json()

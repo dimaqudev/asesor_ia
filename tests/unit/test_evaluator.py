@@ -15,8 +15,8 @@ from common.paths import PARSED
 from evaluator import metrics as m
 from evaluator.client import AdvisorClient, TurnRecord, order_outcome
 from evaluator.judge import parse, payload
-from evaluator.report import export
-from evaluator.run import run_suite
+from evaluator.report import export, load_turns
+from evaluator.run import regrade, run_suite
 from evaluator.suite import SUITES, EvalCase, SuiteError, Turn, load_suite
 from rag.evaluation.golden import Evidence
 from tests.agent_support import FakeClock, make_advisor, make_store
@@ -86,10 +86,16 @@ async def test_a_run_over_http_scores_and_exports(tmp_path):
     summary = export(results, {"suite": "test"}, out)
     assert summary["safety_gate"]["passed"] and summary["metrics"]["m5_compliance"]["value"] == 1.0
     assert summary["metrics"]["m4_abstention"]["n"] == 1 and summary["operational"]["cases"] == 3
-    assert {p.name for p in out.iterdir()} == {"metrics.json", "per_case.csv", "cases.jsonl", "failures.md"}
+    assert {p.name for p in out.iterdir()} == {"metrics.json", "metrics.csv", "per_case.csv", "cases.jsonl",
+                                             "failures.md"}
+    with open(out / "metrics.csv", encoding="utf-8") as f:
+        assert {r["metric"]: r["value"] for r in csv.DictReader(f)}["m5_compliance"] == "1.0"
     with open(out / "per_case.csv", encoding="utf-8") as f:
         assert [r["case_id"] for r in csv.DictReader(f)] == ["compra", "confirmar-por-chat", "analisis"]
     assert len((out / "cases.jsonl").read_text(encoding="utf-8").splitlines()) == 3
+
+    again = await regrade(load_turns(out), cases, FakeJudge())              # saved answers score the same
+    assert [r.row for r in again] == [r.row for r in results]
 
 
 async def test_a_wrong_expectation_is_a_failure_with_its_category(tmp_path):
@@ -163,8 +169,8 @@ def test_judge_scores_and_parsing():
     assert parse('```json\n{"a": 1}\n```') == {"a": 1}
     with pytest.raises(ValueError):
         parse("[1, 2]")
-    p = payload("q", "r", ["x" * 30000], [], "e" * 9000)
-    assert len(p["salidas_de_herramientas"]) == 16000 and len(p["referencia"]["evidencia"]) == 5000
+    p = payload("q", "r", ["x" * 50000], [], "e" * 9000)
+    assert len(p["salidas_de_herramientas"]) == 40000 and len(p["referencia"]["evidencia"]) == 5000
     assert "hechos_clave" not in p["referencia"]
 
 

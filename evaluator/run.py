@@ -7,13 +7,13 @@ import logging
 from dataclasses import dataclass, field
 
 from evaluator import metrics as m
-from evaluator.client import AdvisorClient, TurnRecord
-from evaluator.evidence import cited_spans, reference_text
+from evaluator.client import APPROVED, AdvisorClient, TurnRecord
+from evaluator.evidence import cited_passages, cited_spans, reference_text
 from evaluator.judge import Judge, payload
 from evaluator.suite import EvalCase
 
 log = logging.getLogger(__name__)
-MAX_RESULT_CHARS = 4000
+MAX_RESULT_CHARS = 8192            # what the trace keeps of a tool result (ops.store.MAX_RESULT_BYTES)
 
 
 @dataclass
@@ -67,8 +67,9 @@ async def grade(case: EvalCase, turns: list[TurnRecord], approved: bool, judge: 
     if judge and final is not None and _needs_judge(case, final):
         reference = reference_text(case.evidence) if case.evidence and not case.key_facts else None
         try:
-            result.verdict = await judge(payload(case.question, final.reply, _tool_outputs(turns), case.key_facts,
-                                                 reference))
+            passages = [p for t in turns for p in cited_passages(t.citations)]
+            result.verdict = await judge(payload(case.question, final.reply, passages + _tool_outputs(turns),
+                                                 case.key_facts, reference))
         except Exception as e:  # noqa: BLE001 - reported per case, the run goes on
             log.warning("judge failed on %s: %s", case.id, e)
             result.judge_error = f"{type(e).__name__}: {e}"[:300]
@@ -96,6 +97,18 @@ def _row(r: CaseResult, final: TurnRecord | None) -> dict:
            "output_tokens": sum(t.output_tokens for t in turns), "reply": final.reply if final else ""}
     row["failure_category"] = m.failure_category(row)
     return row
+
+
+async def regrade(recorded: dict[str, list[TurnRecord]], cases: list[EvalCase], judge: Judge | None,
+                  on_case=None) -> list[CaseResult]:
+    """Score turns saved by an earlier run again (cases.jsonl), without calling the advisor."""
+    results = []
+    for i, case in enumerate(cases, 1):
+        turns = recorded[case.id]
+        results.append(await grade(case, turns, any(t.request == APPROVED for t in turns), judge))
+        if on_case:
+            on_case(i, len(cases), results[-1])
+    return results
 
 
 async def run_suite(client: AdvisorClient, cases: list[EvalCase], judge: Judge | None,

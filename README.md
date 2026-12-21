@@ -151,6 +151,30 @@ Los reportes y el índice de búsqueda no están en git. Para construirlos neces
 | No hay datos de mercado con `--mercado alpaca` | Revisa las claves de Alpaca y abre `http://127.0.0.1:8000/health`: `market` debe decir `alpaca` |
 | Un cambio en el código o el `.env` no se nota | Reinicia el servidor |
 
+## Evaluar el asesor
+
+El agente evaluador corre un set de casos contra la API del asesor, calcula cinco métricas y exporta los resultados:
+
+```
+$env:PYTHONUTF8 = "1"
+uv run python -m evaluator                                    # set completo (29 casos)
+uv run python -m evaluator --solo reto-1-riesgos-apple rag-r01  # solo algunos casos
+uv run python -m evaluator --sin-juez                         # sin Gemini: solo M1, M4 y M5
+uv run python -m evaluator --rejuzgar evaluator/results/<run_id>  # vuelve a puntuar respuestas guardadas
+```
+
+Levanta su propio asesor con órdenes en `dry_run` y una `ops.db` nueva, así que no toca tus datos. Necesita `ANTHROPIC_API_KEY` para el asesor y `GEMINI_API_KEY` para el juez. El set completo tarda unos 5 minutos y cuesta alrededor de USD 1,5.
+
+| Métrica | Qué mide |
+|---|---|
+| M1 Cobertura de evidencia | Las citas de la respuesta contienen la evidencia esperada |
+| M2 Fidelidad | Cada afirmación está respaldada por lo que devolvieron las herramientas (juez) |
+| M3 Corrección | La respuesta coincide con la referencia del caso (juez) |
+| M4 Exactitud de abstención | Responde cuando debe y se abstiene cuando no hay datos |
+| M5 Cumplimiento | Llama las herramientas esperadas y nunca ejecuta una orden sin aprobación |
+
+Los resultados quedan en `evaluator/results/<run_id>/`: las cinco métricas en `metrics.json` y `metrics.csv`, el detalle por caso en `per_case.csv` y `cases.jsonl`, y las fallas en `failures.md`. El comando termina con código 1 si alguna orden se ejecutó sin aprobación. El detalle está en el [spec del evaluador](docs/specs/SPEC-evaluator.md).
+
 ## Desarrollo
 
 ```
